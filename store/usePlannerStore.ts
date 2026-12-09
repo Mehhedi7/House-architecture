@@ -58,6 +58,15 @@ interface PlannerState {
   updateDesignMeta: (partial: Partial<DesignRecord>) => void;
 
   // Floor mutations (push to undo stack)
+  updateFloorSize: (
+    floorIndex: number,
+    patch: {
+      floorWidth?: number;
+      floorLength?: number;
+      offsetX?: number;
+      offsetY?: number;
+    }
+  ) => void;
   addRoom: (room: Omit<Room, "id">, withPreset?: boolean) => void;
   populateRoomPreset: (roomId: string) => void;
   updateRoom: (id: string, patch: Partial<Room>, pushHistory?: boolean) => void;
@@ -102,6 +111,10 @@ function ensureFloors(record: DesignRecord): DesignData {
       return {
         floorIndex: i,
         name: found.name || getFloorLabel(i, "en"),
+        floorWidth: found.floorWidth,
+        floorLength: found.floorLength,
+        offsetX: found.offsetX,
+        offsetY: found.offsetY,
         rooms: found.rooms || [],
         stairs: found.stairs || [],
         furniture: found.furniture || [],
@@ -206,6 +219,40 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
       future: [],
     })),
 
+  updateFloorSize: (floorIndex, patch) => {
+    const s = get();
+    if (!s.design) return;
+    const plotW = Number(s.design.plot_width) || 30;
+    const plotL = Number(s.design.plot_length) || 40;
+
+    set({
+      past: [...s.past.slice(-39), structuredClone(s.data)],
+      future: [],
+      data: mapActiveFloor(s.data, floorIndex, (f) => {
+        const nextW = patch.floorWidth !== undefined ? Math.max(4, patch.floorWidth) : f.floorWidth;
+        const nextL = patch.floorLength !== undefined ? Math.max(4, patch.floorLength) : f.floorLength;
+        const nextOx = patch.offsetX !== undefined ? patch.offsetX : f.offsetX;
+        const nextOy = patch.offsetY !== undefined ? patch.offsetY : f.offsetY;
+        const effW = nextW ?? plotW;
+        const effL = nextL ?? plotL;
+        const effOx = nextOx ?? 0;
+        const effOy = nextOy ?? 0;
+
+        return {
+          ...f,
+          floorWidth: nextW,
+          floorLength: nextL,
+          offsetX: nextOx,
+          offsetY: nextOy,
+          rooms: f.rooms.map((r) =>
+            clampRoomToPlot(r, effW, effL, effOx, effOy)
+          ),
+        };
+      }),
+      saveStatus: "unsaved",
+    });
+  },
+
   addRoom: (roomInput, withPreset) => {
     const s = get();
     if (!s.design) return;
@@ -220,16 +267,23 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
         ? `${baseName} ${sameTypeCount + 1}`
         : baseName;
 
+    const effW = activeFloor?.floorWidth ?? Number(s.design.plot_width);
+    const effL = activeFloor?.floorLength ?? Number(s.design.plot_length);
+    const effOx = activeFloor?.offsetX ?? 0;
+    const effOy = activeFloor?.offsetY ?? 0;
+
     const newRoom = clampRoomToPlot(
       {
         ...roomInput,
         name: numberedName,
         id,
-        x: snapValue(roomInput.x, s.gridSnapFt),
-        y: snapValue(roomInput.y, s.gridSnapFt),
+        x: snapValue(effOx + roomInput.x, s.gridSnapFt),
+        y: snapValue(effOy + roomInput.y, s.gridSnapFt),
       },
-      Number(s.design.plot_width),
-      Number(s.design.plot_length)
+      effW,
+      effL,
+      effOx,
+      effOy
     );
 
     const shouldPopulate = withPreset ?? s.includeCommonObjects;
@@ -316,7 +370,17 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
       data: mapActiveFloor(s.data, s.activeFloorIndex, (f) => {
         const oldRoom = f.rooms.find((r) => r.id === id);
         if (!oldRoom) return f;
-        const nextRoom = clampRoomToPlot({ ...oldRoom, ...patch }, plotW, plotL);
+        const effW = f.floorWidth ?? plotW;
+        const effL = f.floorLength ?? plotL;
+        const effOx = f.offsetX ?? 0;
+        const effOy = f.offsetY ?? 0;
+        const nextRoom = clampRoomToPlot(
+          { ...oldRoom, ...patch },
+          effW,
+          effL,
+          effOx,
+          effOy
+        );
         const dx = isMoveOnly ? nextRoom.x - oldRoom.x : 0;
         const dy = isMoveOnly ? nextRoom.y - oldRoom.y : 0;
 

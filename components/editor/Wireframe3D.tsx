@@ -304,9 +304,21 @@ function Stair3D({
   const color = isActiveFloor ? "#09090b" : "#71717a";
   const opacity = isActiveFloor ? 0.95 : 0.45;
 
+  const rotRad =
+    stair.direction === "east"
+      ? -Math.PI / 2
+      : stair.direction === "south"
+      ? Math.PI
+      : stair.direction === "west"
+      ? Math.PI / 2
+      : 0;
+
+  // Build steps in local coordinates centered around (0, 0) where -Z is UP direction ("north")
   const steps = useMemo(() => {
     const arr: { w: number; h: number; d: number; x: number; y: number; z: number }[] = [];
     const count = m.numTreads;
+    const halfW = m.rawWidth / 2;
+    const halfL = m.rawLength / 2;
 
     if (stair.type === "straight") {
       for (let i = 0; i < count; i++) {
@@ -314,9 +326,9 @@ function Stair3D({
           w: stair.width,
           h: m.actualRiserFt,
           d: m.treadFt,
-          x: stair.x + stair.width / 2 - offsetX,
+          x: 0,
           y: (i + 0.5) * m.actualRiserFt,
-          z: stair.y + (i + 0.5) * m.treadFt - offsetZ,
+          z: halfL - (i + 0.5) * m.treadFt,
         });
       }
     } else if (stair.type === "l_shape") {
@@ -326,17 +338,17 @@ function Stair3D({
           w: stair.width,
           h: m.actualRiserFt,
           d: m.treadFt,
-          x: stair.x + stair.width / 2 - offsetX,
+          x: -halfW + stair.width / 2,
           y: (i + 0.5) * m.actualRiserFt,
-          z: stair.y + (i + 0.5) * m.treadFt - offsetZ,
+          z: halfL - (i + 0.5) * m.treadFt,
         });
       }
-      const landZ = stair.y + half * m.treadFt + stair.width / 2 - offsetZ;
+      const landZ = halfL - half * m.treadFt - stair.width / 2;
       arr.push({
         w: stair.width,
         h: m.actualRiserFt,
         d: stair.width,
-        x: stair.x + stair.width / 2 - offsetX,
+        x: -halfW + stair.width / 2,
         y: (half + 0.5) * m.actualRiserFt,
         z: landZ,
       });
@@ -346,7 +358,7 @@ function Stair3D({
           w: m.treadFt,
           h: m.actualRiserFt,
           d: stair.width,
-          x: stair.x + stair.width + (idx + 0.5) * m.treadFt - offsetX,
+          x: -halfW + stair.width + (idx + 0.5) * m.treadFt,
           y: (j + 1.5) * m.actualRiserFt,
           z: landZ,
         });
@@ -358,17 +370,17 @@ function Stair3D({
           w: stair.width,
           h: m.actualRiserFt,
           d: m.treadFt,
-          x: stair.x + stair.width / 2 - offsetX,
+          x: -halfW + stair.width / 2,
           y: (i + 0.5) * m.actualRiserFt,
-          z: stair.y + (i + 0.5) * m.treadFt - offsetZ,
+          z: halfL - (i + 0.5) * m.treadFt,
         });
       }
-      const landZ = stair.y + half * m.treadFt + stair.width / 2 - offsetZ;
+      const landZ = halfL - half * m.treadFt - stair.width / 2;
       arr.push({
         w: stair.width * 2 + 0.5,
         h: m.actualRiserFt,
         d: stair.width,
-        x: stair.x + stair.width + 0.25 - offsetX,
+        x: 0,
         y: (half + 0.5) * m.actualRiserFt,
         z: landZ,
       });
@@ -378,18 +390,21 @@ function Stair3D({
           w: stair.width,
           h: m.actualRiserFt,
           d: m.treadFt,
-          x: stair.x + stair.width * 1.5 + 0.5 - offsetX,
+          x: halfW - stair.width / 2,
           y: (j + 1.5) * m.actualRiserFt,
-          z: stair.y + (half - idx - 0.5) * m.treadFt - offsetZ,
+          z: landZ + stair.width / 2 + (idx + 0.5) * m.treadFt,
         });
       }
     }
 
     return arr;
-  }, [stair, m, offsetX, offsetZ]);
+  }, [stair.type, stair.width, m]);
+
+  const groupX = stair.x + m.boxWidth / 2 - offsetX;
+  const groupZ = stair.y + m.boxLength / 2 - offsetZ;
 
   return (
-    <group>
+    <group position={[groupX, 0, groupZ]} rotation={[0, rotRad, 0]}>
       {steps.map((s, idx) => (
         <group key={idx} position={[s.x, s.y, s.z]}>
           {mode !== "wireframe" && (
@@ -527,22 +542,26 @@ export function Wireframe3D({
         {floorsToRender.map((floor) => {
           const yBase = floor.floorIndex * (floorH + explodedGapFt);
           const isActive = floor.floorIndex === activeFloorIndex;
+          const effW = floor.floorWidth ?? plotW;
+          const effL = floor.floorLength ?? plotL;
+          const slabCx = (floor.offsetX ?? 0) + effW / 2 - offsetX;
+          const slabCz = (floor.offsetY ?? 0) + effL / 2 - offsetZ;
 
           return (
             <group key={floor.floorIndex} position={[0, yBase, 0]}>
               {/* Floor Slab */}
               {isWireframeOnly ? (
                 <WireBox
-                  width={plotW}
+                  width={effW}
                   height={0.35}
-                  depth={plotL}
-                  position={[0, -0.175, 0]}
+                  depth={effL}
+                  position={[slabCx, -0.175, slabCz]}
                   color={isActive ? "#a1a1aa" : "#d4d4d8"}
                   opacity={0.45}
                 />
               ) : (
-                <mesh position={[0, -0.175, 0]} receiveShadow>
-                  <boxGeometry args={[plotW, 0.35, plotL]} />
+                <mesh position={[slabCx, -0.175, slabCz]} receiveShadow>
+                  <boxGeometry args={[effW, 0.35, effL]} />
                   <meshStandardMaterial color="#d4d4d8" roughness={0.9} />
                 </mesh>
               )}

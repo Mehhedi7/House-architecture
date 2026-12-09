@@ -8,12 +8,14 @@ export function snapValue(val: number, gridFt: number): number {
 export function clampRoomToPlot(
   room: Room,
   plotWidth: number,
-  plotLength: number
+  plotLength: number,
+  minX = 0,
+  minY = 0
 ): Room {
   const w = Math.min(Math.max(2, room.width), plotWidth);
   const l = Math.min(Math.max(2, room.length), plotLength);
-  const x = Math.max(0, Math.min(room.x, plotWidth - w));
-  const y = Math.max(0, Math.min(room.y, plotLength - l));
+  const x = Math.max(minX, Math.min(room.x, minX + plotWidth - w));
+  const y = Math.max(minY, Math.min(room.y, minY + plotLength - l));
   return { ...room, width: w, length: l, x, y };
 }
 
@@ -49,26 +51,42 @@ export function computeStairMetrics(stair: Stair, floorHeightFt: number) {
   const treadFt = treadIn / 12;
   const numTreads = Math.max(3, numRisers - 1);
 
-  let boxWidth = stair.width;
-  let boxLength = numTreads * treadFt;
+  let rawWidth = stair.width;
+  let rawLength = numTreads * treadFt;
 
   if (stair.type === "l_shape") {
     const half = Math.ceil(numTreads / 2);
-    boxWidth = stair.width + half * treadFt;
-    boxLength = stair.width + half * treadFt;
+    rawWidth = stair.width + half * treadFt;
+    rawLength = stair.width + half * treadFt;
   } else if (stair.type === "u_shape") {
     const half = Math.ceil(numTreads / 2);
-    boxWidth = stair.width * 2 + 0.5;
-    boxLength = stair.width + half * treadFt;
+    rawWidth = stair.width * 2 + 0.5;
+    rawLength = stair.width + half * treadFt;
   }
+
+  const rotDeg =
+    stair.direction === "east"
+      ? 90
+      : stair.direction === "south"
+      ? 180
+      : stair.direction === "west"
+      ? 270
+      : 0;
+
+  const isRotatedSide = stair.direction === "east" || stair.direction === "west";
+  const boxWidth = isRotatedSide ? rawLength : rawWidth;
+  const boxLength = isRotatedSide ? rawWidth : rawLength;
 
   return {
     numRisers,
     numTreads,
     actualRiserFt,
     treadFt,
+    rawWidth: Math.round(rawWidth * 100) / 100,
+    rawLength: Math.round(rawLength * 100) / 100,
     boxWidth: Math.round(boxWidth * 100) / 100,
     boxLength: Math.round(boxLength * 100) / 100,
+    rotDeg,
   };
 }
 

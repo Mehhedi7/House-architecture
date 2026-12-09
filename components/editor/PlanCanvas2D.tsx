@@ -215,6 +215,7 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
     updateStair,
     updateFurniture,
     updateOpening,
+    rotateSelected,
     pushSnapshot,
   } = usePlannerStore();
 
@@ -240,12 +241,26 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
     openings: [],
   };
 
+  const floorW = floor.floorWidth ?? plotW;
+  const floorL = floor.floorLength ?? plotL;
+  const floorOx = floor.offsetX ?? 0;
+  const floorOy = floor.offsetY ?? 0;
+  const hasCustomFloorSize =
+    floorW !== plotW || floorL !== plotL || floorOx !== 0 || floorOy !== 0;
+
+  const minBoundX = Math.min(0, floorOx);
+  const minBoundY = Math.min(0, floorOy);
+  const maxBoundX = Math.max(plotW, floorOx + floorW);
+  const maxBoundY = Math.max(plotL, floorOy + floorL);
+  const totalSpanW = maxBoundX - minBoundX;
+  const totalSpanL = maxBoundY - minBoundY;
+
   const overlappingIds = findOverlappingRoomIds(floor.rooms);
   const pad = 4;
-  const vbW = (plotW + pad * 2) / zoom;
-  const vbH = (plotL + pad * 2) / zoom;
-  const vbX = -pad + (plotW + pad * 2 - vbW) / 2;
-  const vbY = -pad + (plotL + pad * 2 - vbH) / 2;
+  const vbW = (totalSpanW + pad * 2) / zoom;
+  const vbH = (totalSpanL + pad * 2) / zoom;
+  const vbX = minBoundX - pad + (totalSpanW + pad * 2 - vbW) / 2;
+  const vbY = minBoundY - pad + (totalSpanL + pad * 2 - vbH) / 2;
 
   function clientToFeet(clientX: number, clientY: number) {
     const svg = svgRef.current;
@@ -300,13 +315,13 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
       updateRoom(drag.id, { width: nextW, length: nextL });
     } else if (drag.mode === "move-stair") {
       updateStair(drag.id, {
-        x: Math.max(0, Math.min(plotW - 2, snapValue(drag.origX + dx, gridSnapFt))),
-        y: Math.max(0, Math.min(plotL - 2, snapValue(drag.origY + dy, gridSnapFt))),
+        x: Math.max(floorOx, Math.min(floorOx + floorW - 2, snapValue(drag.origX + dx, gridSnapFt))),
+        y: Math.max(floorOy, Math.min(floorOy + floorL - 2, snapValue(drag.origY + dy, gridSnapFt))),
       });
     } else if (drag.mode === "move-furniture") {
       updateFurniture(drag.id, {
-        x: Math.max(0, Math.min(plotW - 1, snapValue(drag.origX + dx, gridSnapFt))),
-        y: Math.max(0, Math.min(plotL - 1, snapValue(drag.origY + dy, gridSnapFt))),
+        x: Math.max(floorOx, Math.min(floorOx + floorW - 1, snapValue(drag.origX + dx, gridSnapFt))),
+        y: Math.max(floorOy, Math.min(floorOy + floorL - 1, snapValue(drag.origY + dy, gridSnapFt))),
       });
     } else if (drag.mode === "resize-furniture") {
       updateFurniture(drag.id, {
@@ -321,9 +336,9 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
   }
 
   const gridLinesX = [];
-  for (let x = 0; x <= plotW; x += gridSnapFt) gridLinesX.push(x);
+  for (let x = floorOx; x <= floorOx + floorW; x += gridSnapFt) gridLinesX.push(x);
   const gridLinesY = [];
-  for (let y = 0; y <= plotL; y += gridSnapFt) gridLinesY.push(y);
+  for (let y = floorOy; y <= floorOy + floorL; y += gridSnapFt) gridLinesY.push(y);
 
   const placedLabels: LabelBox[] = [];
 
@@ -375,14 +390,28 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
       >
         <Svg2DPatterns />
 
-        {/* Plot Background */}
+        {/* Outer Plot Boundary Reference (if floor size differs from plot) */}
+        {hasCustomFloorSize && (
+          <rect
+            x={0}
+            y={0}
+            width={plotW}
+            height={plotL}
+            fill="none"
+            stroke="#a1a1aa"
+            strokeWidth={0.14}
+            strokeDasharray="0.5 0.35"
+          />
+        )}
+
+        {/* Active Floor Slab Background */}
         <rect
-          x={0}
-          y={0}
-          width={plotW}
-          height={plotL}
+          x={floorOx}
+          y={floorOy}
+          width={floorW}
+          height={floorL}
           fill="#ffffff"
-          stroke="#18181b"
+          stroke={hasCustomFloorSize ? "#14532d" : "#18181b"}
           strokeWidth={0.22}
         />
 
@@ -392,9 +421,9 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
             <line
               key={`gx_${x}`}
               x1={x}
-              y1={0}
+              y1={floorOy}
               x2={x}
-              y2={plotL}
+              y2={floorOy + floorL}
               stroke="#09090b"
               strokeWidth={x % 5 === 0 ? 0.045 : 0.02}
               opacity={x % 5 === 0 ? 0.16 : 0.07}
@@ -403,9 +432,9 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
           {gridLinesY.map((y) => (
             <line
               key={`gy_${y}`}
-              x1={0}
+              x1={floorOx}
               y1={y}
-              x2={plotW}
+              x2={floorOx + floorW}
               y2={y}
               stroke="#09090b"
               strokeWidth={y % 5 === 0 ? 0.045 : 0.02}
@@ -414,29 +443,29 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
           ))}
         </g>
 
-        {/* Plot dimensions */}
+        {/* Active Floor Dimensions */}
         <text
-          x={plotW / 2}
-          y={-0.8}
+          x={floorOx + floorW / 2}
+          y={floorOy - 0.8}
           textAnchor="middle"
           fontSize={0.95}
           fontWeight={600}
           fill="#3f3f46"
           fontFamily="monospace"
         >
-          {formatFeetInches(plotW)}
+          {formatFeetInches(floorW)}
         </text>
         <text
-          x={-1.1}
-          y={plotL / 2}
+          x={floorOx - 1.1}
+          y={floorOy + floorL / 2}
           textAnchor="middle"
           fontSize={0.95}
           fontWeight={600}
           fill="#3f3f46"
           fontFamily="monospace"
-          transform={`rotate(-90 -1.1 ${plotL / 2})`}
+          transform={`rotate(-90 ${floorOx - 1.1} ${floorOy + floorL / 2})`}
         >
-          {formatFeetInches(plotL)}
+          {formatFeetInches(floorL)}
         </text>
 
         {/* Rooms (Floors + Walls) */}
@@ -579,12 +608,14 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
           );
         })}
 
-        {/* Stairs (Detailed treads, handrail, UP arrow, non-clipped chip) */}
+        {/* Stairs (Detailed treads, handrail, UP arrow, rotated by direction) */}
         {floor.stairs.map((stair) => {
           const isSelected =
             selected?.kind === "stair" && selected.id === stair.id;
           const m = computeStairMetrics(stair, Number(design.floor_height) || 10);
           const stepLines = Math.min(18, m.numTreads);
+          const cx = stair.x + m.boxWidth / 2;
+          const cy = stair.y + m.boxLength / 2;
 
           return (
             <g
@@ -607,89 +638,93 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
                 });
               }}
             >
-              <rect
-                x={stair.x}
-                y={stair.y}
-                width={m.boxWidth}
-                height={m.boxLength}
-                fill={colored ? "#e4e4e7" : "#ffffff"}
-                stroke={isSelected ? "#14532d" : "#27272a"}
-                strokeWidth={isSelected ? 0.24 : 0.14}
-              />
-
-              {/* Alternating treads */}
-              {Array.from({ length: stepLines }, (_, idx) => {
-                const treadH = m.boxLength / stepLines;
-                const yPos = stair.y + idx * treadH;
-                return (
-                  <rect
-                    key={idx}
-                    x={stair.x + 0.08}
-                    y={yPos}
-                    width={Math.max(0.2, m.boxWidth - 0.16)}
-                    height={treadH}
-                    fill={
-                      colored
-                        ? idx % 2 === 0
-                          ? "#f4f4f5"
-                          : "#d4d4d8"
-                        : "#ffffff"
-                    }
-                    stroke="#52525b"
-                    strokeWidth={0.04}
-                  />
-                );
-              })}
-
-              {/* Landing platform highlight for L-shape / U-shape */}
-              {stair.type !== "straight" && (
-                <rect
-                  x={stair.x + 0.1}
-                  y={stair.y + m.boxLength - stair.width}
-                  width={Math.max(0.5, m.boxWidth - 0.2)}
-                  height={Math.min(stair.width, m.boxLength * 0.4)}
-                  fill={colored ? "#cbd5e1" : "#f4f4f5"}
-                  stroke="#3f3f46"
-                  strokeWidth={0.06}
-                />
-              )}
-
-              {/* Handrail + UP arrow */}
-              <line
-                x1={stair.x + 0.25}
-                y1={stair.y + 0.2}
-                x2={stair.x + 0.25}
-                y2={stair.y + m.boxLength - 0.2}
-                stroke="#18181b"
-                strokeWidth={0.1}
-              />
-              <line
-                x1={stair.x + m.boxWidth / 2}
-                y1={stair.y + m.boxLength - 0.6}
-                x2={stair.x + m.boxWidth / 2}
-                y2={stair.y + 0.6}
-                stroke="#14532d"
-                strokeWidth={0.12}
-              />
-              <polyline
-                points={`${stair.x + m.boxWidth / 2 - 0.35},${stair.y + 1.1} ${stair.x + m.boxWidth / 2},${stair.y + 0.5} ${stair.x + m.boxWidth / 2 + 0.35},${stair.y + 1.1}`}
-                fill="none"
-                stroke="#14532d"
-                strokeWidth={0.12}
-              />
-              <text
-                x={stair.x + m.boxWidth / 2}
-                y={stair.y + m.boxLength - 0.8}
-                textAnchor="middle"
-                fontSize={0.65}
-                fontWeight={700}
-                fill="#14532d"
-                pointerEvents="none"
+              <g
+                transform={`translate(${cx}, ${cy}) rotate(${m.rotDeg}) translate(${-m.rawWidth / 2}, ${-m.rawLength / 2})`}
               >
-                UP
-              </text>
+                <rect
+                  x={0}
+                  y={0}
+                  width={m.rawWidth}
+                  height={m.rawLength}
+                  fill={colored ? "#e4e4e7" : "#ffffff"}
+                  stroke={isSelected ? "#14532d" : "#27272a"}
+                  strokeWidth={isSelected ? 0.24 : 0.14}
+                />
 
-              {/* Non-clipped chip next to stair */}
+                {/* Alternating treads */}
+                {Array.from({ length: stepLines }, (_, idx) => {
+                  const treadH = m.rawLength / stepLines;
+                  const yPos = idx * treadH;
+                  return (
+                    <rect
+                      key={idx}
+                      x={0.08}
+                      y={yPos}
+                      width={Math.max(0.2, m.rawWidth - 0.16)}
+                      height={treadH}
+                      fill={
+                        colored
+                          ? idx % 2 === 0
+                            ? "#f4f4f5"
+                            : "#d4d4d8"
+                          : "#ffffff"
+                      }
+                      stroke="#52525b"
+                      strokeWidth={0.04}
+                    />
+                  );
+                })}
+
+                {/* Landing platform highlight for L-shape / U-shape */}
+                {stair.type !== "straight" && (
+                  <rect
+                    x={0.1}
+                    y={m.rawLength - stair.width}
+                    width={Math.max(0.5, m.rawWidth - 0.2)}
+                    height={Math.min(stair.width, m.rawLength * 0.4)}
+                    fill={colored ? "#cbd5e1" : "#f4f4f5"}
+                    stroke="#3f3f46"
+                    strokeWidth={0.06}
+                  />
+                )}
+
+                {/* Handrail + UP arrow */}
+                <line
+                  x1={0.25}
+                  y1={0.2}
+                  x2={0.25}
+                  y2={m.rawLength - 0.2}
+                  stroke="#18181b"
+                  strokeWidth={0.1}
+                />
+                <line
+                  x1={m.rawWidth / 2}
+                  y1={m.rawLength - 0.6}
+                  x2={m.rawWidth / 2}
+                  y2={0.6}
+                  stroke="#14532d"
+                  strokeWidth={0.12}
+                />
+                <polyline
+                  points={`${m.rawWidth / 2 - 0.35},1.1 ${m.rawWidth / 2},0.5 ${m.rawWidth / 2 + 0.35},1.1`}
+                  fill="none"
+                  stroke="#14532d"
+                  strokeWidth={0.12}
+                />
+                <text
+                  x={m.rawWidth / 2}
+                  y={m.rawLength - 0.8}
+                  textAnchor="middle"
+                  fontSize={0.65}
+                  fontWeight={700}
+                  fill="#14532d"
+                  pointerEvents="none"
+                >
+                  UP
+                </text>
+              </g>
+
+              {/* Non-clipped chip next to stair (stays upright) */}
               <g pointerEvents="none">
                 <rect
                   x={stair.x}
@@ -712,6 +747,37 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
                   Stair • {m.numRisers} steps
                 </text>
               </g>
+
+              {/* Quick 90° Rotate Handle on Selected Stair */}
+              {isSelected && !readOnly && (
+                <g
+                  className="cursor-pointer"
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    rotateSelected();
+                  }}
+                >
+                  <circle
+                    cx={stair.x + Math.max(4.8, m.boxWidth) + 0.75}
+                    cy={stair.y - 0.78}
+                    r={0.62}
+                    fill="#14532d"
+                    stroke="#ffffff"
+                    strokeWidth={0.1}
+                  />
+                  <text
+                    x={stair.x + Math.max(4.8, m.boxWidth) + 0.75}
+                    y={stair.y - 0.54}
+                    textAnchor="middle"
+                    fontSize={0.78}
+                    fontWeight={700}
+                    fill="#ffffff"
+                    pointerEvents="none"
+                  >
+                    ↻
+                  </text>
+                </g>
+              )}
             </g>
           );
         })}

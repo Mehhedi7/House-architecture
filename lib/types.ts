@@ -90,6 +90,10 @@ export interface WallOpening {
 export interface FloorData {
   floorIndex: number; // 0 = Ground, 1 = 1st, etc.
   name: string;
+  floorWidth?: number; // feet (defaults to design plot_width)
+  floorLength?: number; // feet (defaults to design plot_length)
+  offsetX?: number; // feet from plot left (defaults to 0)
+  offsetY?: number; // feet from plot top (defaults to 0)
   rooms: Room[];
   stairs: Stair[];
   furniture: FurnitureItem[];

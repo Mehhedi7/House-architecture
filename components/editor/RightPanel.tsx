@@ -84,6 +84,7 @@ export function RightPanel() {
     activeFloorIndex,
     selected,
     lang,
+    updateFloorSize,
     populateRoomPreset,
     updateRoom,
     updateStair,
@@ -155,9 +156,83 @@ export function RightPanel() {
         {tab === "props" ? (
           <>
             {!selected && (
-              <p className="text-xs text-zinc-500 leading-relaxed">
-                {t.selectHint}
-              </p>
+              <div className="space-y-3">
+                <p className="text-xs text-zinc-500 leading-relaxed">
+                  {t.selectHint}
+                </p>
+
+                {floor && (
+                  <div className="rounded-xl border border-zinc-200 bg-white p-3 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold text-zinc-900">
+                        {getFloorLabel(activeFloorIndex, lang)} Size
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateFloorSize(activeFloorIndex, {
+                            floorWidth: Number(design.plot_width),
+                            floorLength: Number(design.plot_length),
+                            offsetX: 0,
+                            offsetY: 0,
+                          })
+                        }
+                        className="text-[11px] font-medium text-[#14532d] hover:underline cursor-pointer"
+                      >
+                        Match Plot
+                      </button>
+                    </div>
+                    <FeetInchInputs
+                      label="Floor Width (X)"
+                      valueFt={floor.floorWidth ?? Number(design.plot_width)}
+                      onChange={(w) =>
+                        updateFloorSize(activeFloorIndex, { floorWidth: w })
+                      }
+                    />
+                    <FeetInchInputs
+                      label="Floor Length (Y)"
+                      valueFt={floor.floorLength ?? Number(design.plot_length)}
+                      onChange={(l) =>
+                        updateFloorSize(activeFloorIndex, { floorLength: l })
+                      }
+                    />
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <div>
+                        <label className="block text-[10px] text-zinc-500 mb-0.5">
+                          Offset X (ft)
+                        </label>
+                        <input
+                          type="number"
+                          step={0.5}
+                          value={floor.offsetX ?? 0}
+                          onChange={(e) =>
+                            updateFloorSize(activeFloorIndex, {
+                              offsetX: Number(e.target.value) || 0,
+                            })
+                          }
+                          className="w-full rounded-lg border border-zinc-300 px-2 py-1 text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] text-zinc-500 mb-0.5">
+                          Offset Y (ft)
+                        </label>
+                        <input
+                          type="number"
+                          step={0.5}
+                          value={floor.offsetY ?? 0}
+                          onChange={(e) =>
+                            updateFloorSize(activeFloorIndex, {
+                              offsetY: Number(e.target.value) || 0,
+                            })
+                          }
+                          className="w-full rounded-lg border border-zinc-300 px-2 py-1 text-xs"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
             )}
 
             {selectedRoom && (
@@ -221,6 +296,28 @@ export function RightPanel() {
                     <option value="straight">Straight</option>
                     <option value="l_shape">L-Shape</option>
                     <option value="u_shape">U-Shape</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-[11px] font-medium text-zinc-600">
+                    Direction (UP)
+                  </label>
+                  <select
+                    value={selectedStair.direction}
+                    onChange={(e) =>
+                      updateStair(
+                        selectedStair.id,
+                        { direction: e.target.value as CardinalDirection },
+                        true
+                      )
+                    }
+                    className="w-full rounded-lg border border-zinc-300 px-2.5 py-1.5 text-xs bg-white"
+                  >
+                    <option value="north">North (Up • 0°)</option>
+                    <option value="east">East (Right • 90°)</option>
+                    <option value="south">South (Down • 180°)</option>
+                    <option value="west">West (Left • 270°)</option>
                   </select>
                 </div>
 

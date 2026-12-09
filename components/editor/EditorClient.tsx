@@ -63,6 +63,7 @@ export function EditorClient({
     setLang,
     setSaveStatus,
     updateDesignMeta,
+    updateFloorSize,
     undo,
     redo,
     rotateSelected,
@@ -73,6 +74,7 @@ export function EditorClient({
     "none"
   );
   const [showShareModal, setShowShareModal] = useState(false);
+  const [showFloorSizeModal, setShowFloorSizeModal] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
 
   useEffect(() => {
@@ -307,6 +309,21 @@ export function EditorClient({
               {getFloorLabel(f.floorIndex, lang)}
             </button>
           ))}
+          {!readOnly && (() => {
+            const activeFloor = data.floors[activeFloorIndex];
+            const fw = activeFloor?.floorWidth ?? Number(design.plot_width);
+            const fl = activeFloor?.floorLength ?? Number(design.plot_length);
+            return (
+              <button
+                type="button"
+                onClick={() => setShowFloorSizeModal(true)}
+                className="ml-1 px-2.5 py-1 rounded-lg border border-zinc-300 bg-white hover:border-[#14532d] text-[11px] font-mono text-zinc-700 cursor-pointer whitespace-nowrap"
+                title="Change active floor size"
+              >
+                {fw}&apos;×{fl}&apos; ✎
+              </button>
+            );
+          })()}
         </div>
 
         {viewMode === "2d" ? (
@@ -490,6 +507,137 @@ export function EditorClient({
           </div>
         </div>
       )}
+
+      {/* Floor Size Modal */}
+      {showFloorSizeModal && (() => {
+        const activeFloor = data.floors[activeFloorIndex];
+        if (!activeFloor) return null;
+        const plotW = Number(design.plot_width) || 30;
+        const plotL = Number(design.plot_length) || 40;
+        const fw = activeFloor.floorWidth ?? plotW;
+        const fl = activeFloor.floorLength ?? plotL;
+        const fox = activeFloor.offsetX ?? 0;
+        const foy = activeFloor.offsetY ?? 0;
+
+        return (
+          <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+            <div className="w-full max-w-sm rounded-2xl bg-white border border-zinc-200 p-5 space-y-4 shadow-xl">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-base font-semibold text-zinc-900">
+                    {getFloorLabel(activeFloorIndex, lang)} Size
+                  </h3>
+                  <p className="text-xs text-zinc-500">
+                    Plot: {plotW}&apos; × {plotL}&apos;
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowFloorSizeModal(false)}
+                  className="w-8 h-8 rounded-lg border border-zinc-200 text-xs cursor-pointer"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-zinc-700 mb-1">
+                    Width (ft)
+                  </label>
+                  <input
+                    type="number"
+                    min={4}
+                    max={300}
+                    step={0.5}
+                    value={fw}
+                    onChange={(e) =>
+                      updateFloorSize(activeFloorIndex, {
+                        floorWidth: Math.max(4, Number(e.target.value) || plotW),
+                      })
+                    }
+                    className="w-full min-h-10 rounded-xl border border-zinc-300 px-3 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-zinc-700 mb-1">
+                    Length (ft)
+                  </label>
+                  <input
+                    type="number"
+                    min={4}
+                    max={300}
+                    step={0.5}
+                    value={fl}
+                    onChange={(e) =>
+                      updateFloorSize(activeFloorIndex, {
+                        floorLength: Math.max(4, Number(e.target.value) || plotL),
+                      })
+                    }
+                    className="w-full min-h-10 rounded-xl border border-zinc-300 px-3 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-zinc-700 mb-1">
+                    Offset X (ft)
+                  </label>
+                  <input
+                    type="number"
+                    step={0.5}
+                    value={fox}
+                    onChange={(e) =>
+                      updateFloorSize(activeFloorIndex, {
+                        offsetX: Number(e.target.value) || 0,
+                      })
+                    }
+                    className="w-full min-h-10 rounded-xl border border-zinc-300 px-3 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-zinc-700 mb-1">
+                    Offset Y (ft)
+                  </label>
+                  <input
+                    type="number"
+                    step={0.5}
+                    value={foy}
+                    onChange={(e) =>
+                      updateFloorSize(activeFloorIndex, {
+                        offsetY: Number(e.target.value) || 0,
+                      })
+                    }
+                    className="w-full min-h-10 rounded-xl border border-zinc-300 px-3 text-sm"
+                  />
+                </div>
+              </div>
+
+              <div className="flex gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateFloorSize(activeFloorIndex, {
+                      floorWidth: plotW,
+                      floorLength: plotL,
+                      offsetX: 0,
+                      offsetY: 0,
+                    })
+                  }
+                  className="flex-1 min-h-10 rounded-xl border border-zinc-300 hover:bg-zinc-50 text-xs font-medium text-zinc-800 cursor-pointer"
+                >
+                  Match Plot
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowFloorSizeModal(false)}
+                  className="flex-1 min-h-10 rounded-xl bg-[#14532d] hover:bg-[#166534] text-xs font-medium text-white cursor-pointer"
+                >
+                  Done
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Share & Export Modal */}
       {showShareModal && (
