@@ -51,26 +51,30 @@ export function DashboardClient({
   const [renameValue, setRenameValue] = useState("");
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
+  const loadDesigns = useCallback(async () => {
+    const supabase = createClient();
+    const res = await withSupabaseRetry(
+      async () => {
+        const query = await supabase
+          .from("gp_designs")
+          .select("*")
+          .eq("user_id", userId)
+          .order("updated_at", { ascending: false });
+        if (query.error) throw query.error;
+        return query.data as DesignRecord[];
+      },
+      { retries: 2, onRetry: () => setWakingUp(true) }
+    );
+    return res || [];
+  }, [userId]);
+
   const fetchDesigns = useCallback(async () => {
     setLoading(true);
     setErrorMsg(null);
     setWakingUp(false);
-    const supabase = createClient();
-
     try {
-      const res = await withSupabaseRetry(
-        async () => {
-          const query = await supabase
-            .from("gp_designs")
-            .select("*")
-            .eq("user_id", userId)
-            .order("updated_at", { ascending: false });
-          if (query.error) throw query.error;
-          return query.data as DesignRecord[];
-        },
-        { retries: 2, onRetry: () => setWakingUp(true) }
-      );
-      setDesigns(res || []);
+      const res = await loadDesigns();
+      setDesigns(res);
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : "Failed to load designs.";
@@ -83,11 +87,34 @@ export function DashboardClient({
       setLoading(false);
       setWakingUp(false);
     }
-  }, [userId]);
+  }, [loadDesigns]);
 
   useEffect(() => {
-    fetchDesigns();
-  }, [fetchDesigns]);
+    let cancelled = false;
+    loadDesigns()
+      .then((res) => {
+        if (!cancelled) setDesigns(res);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        const msg =
+          err instanceof Error ? err.message : "Failed to load designs.";
+        setErrorMsg(
+          msg.includes("gp_designs")
+            ? "Database table gp_designs not found yet. Please run the SQL migration in Supabase."
+            : "Taking a moment to wake up, please wait..."
+        );
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoading(false);
+          setWakingUp(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [loadDesigns]);
 
   async function handleCreate(payload: NewDesignPayload) {
     setCreating(true);
@@ -242,7 +269,7 @@ export function DashboardClient({
             <span>{errorMsg}</span>
             <button
               type="button"
-              onClick={fetchDesigns}
+              onClick={() => void fetchDesigns()}
               className="rounded-lg border border-red-300 bg-white px-3 py-1 text-xs font-medium text-red-800 hover:bg-red-50 cursor-pointer"
             >
               Retry
