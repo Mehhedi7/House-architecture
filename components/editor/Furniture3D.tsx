@@ -193,6 +193,61 @@ export function Furniture3D({
     );
   }
 
+  if (item.type === "coffee_table") {
+    return (
+      <group position={[cx, 0, cz]}>
+        <SolidPart size={[w, 0.16, l]} position={[0, h - 0.08, 0]} color="#92400e" mode={mode} />
+        <SolidPart size={[w * 0.8, h - 0.16, l * 0.8]} position={[0, (h - 0.16) / 2, 0]} color="#78350f" mode={mode} />
+      </group>
+    );
+  }
+
+  if (item.type === "tv_unit") {
+    return (
+      <group position={[cx, 0, cz]}>
+        <SolidPart size={[w, h * 0.75, l]} position={[0, h * 0.375, 0]} color="#475569" mode={mode} />
+        <SolidPart size={[w * 0.78, h * 0.9, 0.15]} position={[0, h * 1.2, 0]} color="#0f172a" mode={mode} />
+      </group>
+    );
+  }
+
+  if (item.type === "fridge") {
+    return (
+      <group position={[cx, 0, cz]}>
+        <SolidPart size={[w, h, l]} position={[0, h / 2, 0]} color="#cbd5e1" mode={mode} metalness={0.3} />
+        <SolidPart size={[0.08, h * 0.4, 0.1]} position={[w * 0.36, h * 0.7, l / 2 + 0.05]} color="#475569" mode={mode} />
+        <SolidPart size={[0.08, h * 0.35, 0.1]} position={[w * 0.36, h * 0.28, l / 2 + 0.05]} color="#475569" mode={mode} />
+      </group>
+    );
+  }
+
+  if (item.type === "shower") {
+    return (
+      <group position={[cx, 0, cz]}>
+        <SolidPart size={[w, 0.12, l]} position={[0, 0.06, 0]} color="#bae6fd" mode={mode} />
+        <SolidPart size={[0.12, h * 0.85, 0.12]} position={[0, h * 0.425, -l / 2 + 0.15]} color="#94a3b8" mode={mode} metalness={0.6} />
+        <SolidPart size={[0.5, 0.1, 0.5]} position={[0, h * 0.86, -l / 2 + 0.45]} color="#cbd5e1" mode={mode} metalness={0.6} />
+      </group>
+    );
+  }
+
+  if (item.type === "prayer_mat") {
+    return (
+      <group position={[cx, 0, cz]}>
+        <SolidPart size={[w, 0.08, l]} position={[0, 0.04, 0]} color="#15803d" mode={mode} />
+      </group>
+    );
+  }
+
+  if (item.type === "car") {
+    return (
+      <group position={[cx, 0, cz]}>
+        <SolidPart size={[w, h * 0.45, l]} position={[0, h * 0.3, 0]} color="#64748b" mode={mode} metalness={0.3} roughness={0.4} />
+        <SolidPart size={[w * 0.82, h * 0.42, l * 0.5]} position={[0, h * 0.72, 0]} color="#334155" mode={mode} metalness={0.2} />
+      </group>
+    );
+  }
+
   // Study table + chair
   return (
     <group position={[cx, 0, cz]}>

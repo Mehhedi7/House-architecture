@@ -11,6 +11,7 @@ import {
 } from "@/lib/types";
 import { clampRoomToPlot, snapValue } from "@/lib/geometry";
 import { getFloorLabel } from "@/lib/constants";
+import { buildRoomPreset } from "@/lib/roomPresets";
 
 export type SelectedItem =
   | { kind: "room"; id: string }
@@ -31,6 +32,7 @@ interface PlannerState {
   render2DMode: Render2DMode;
   render3DMode: Render3DMode;
   showRoof3D: boolean;
+  includeCommonObjects: boolean;
   showAllFloors3D: boolean;
   explodedGapFt: number;
   gridSnapFt: 0.5 | 1; // 6 inch = 0.5 ft, 1 ft = 1
@@ -45,6 +47,7 @@ interface PlannerState {
   setRender2DMode: (mode: Render2DMode) => void;
   setRender3DMode: (mode: Render3DMode) => void;
   setShowRoof3D: (show: boolean) => void;
+  setIncludeCommonObjects: (include: boolean) => void;
   setActiveFloor: (index: number) => void;
   setShowAllFloors3D: (show: boolean) => void;
   setExplodedGapFt: (gap: number) => void;
@@ -55,7 +58,8 @@ interface PlannerState {
   updateDesignMeta: (partial: Partial<DesignRecord>) => void;
 
   // Floor mutations (push to undo stack)
-  addRoom: (room: Omit<Room, "id">) => void;
+  addRoom: (room: Omit<Room, "id">, withPreset?: boolean) => void;
+  populateRoomPreset: (roomId: string) => void;
   updateRoom: (id: string, patch: Partial<Room>, pushHistory?: boolean) => void;
   deleteRoom: (id: string) => void;
 
@@ -136,6 +140,7 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
   render2DMode: "colored",
   render3DMode: "realistic",
   showRoof3D: false,
+  includeCommonObjects: true,
   showAllFloors3D: true,
   explodedGapFt: 0,
   gridSnapFt: 0.5,
@@ -180,6 +185,8 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
     set({ render3DMode });
   },
   setShowRoof3D: (showRoof3D) => set({ showRoof3D }),
+  setIncludeCommonObjects: (includeCommonObjects) =>
+    set({ includeCommonObjects }),
   setActiveFloor: (activeFloorIndex) =>
     set({ activeFloorIndex, selected: null }),
   setShowAllFloors3D: (showAllFloors3D) => set({ showAllFloors3D }),
@@ -199,7 +206,7 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
       future: [],
     })),
 
-  addRoom: (roomInput) => {
+  addRoom: (roomInput, withPreset) => {
     const s = get();
     if (!s.design) return;
     const id = uid("rm");
@@ -224,14 +231,69 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
       Number(s.design.plot_width),
       Number(s.design.plot_length)
     );
+
+    const shouldPopulate = withPreset ?? s.includeCommonObjects;
+    const preset = shouldPopulate
+      ? buildRoomPreset(newRoom, s.lang, s.activeFloorIndex)
+      : { furniture: [], openings: [], stairs: [] };
+
+    const newFurniture: FurnitureItem[] = preset.furniture.map((item) => ({
+      ...item,
+      id: uid("fn"),
+    }));
+    const newOpenings: WallOpening[] = preset.openings.map((op) => ({
+      ...op,
+      id: uid("op"),
+    }));
+    const newStairs: Stair[] = preset.stairs.map((st) => ({
+      ...st,
+      id: uid("st"),
+    }));
+
     set({
       past: [...s.past.slice(-39), structuredClone(s.data)],
       future: [],
       data: mapActiveFloor(s.data, s.activeFloorIndex, (f) => ({
         ...f,
         rooms: [...f.rooms, newRoom],
+        furniture: [...f.furniture, ...newFurniture],
+        openings: [...f.openings, ...newOpenings],
+        stairs: [...f.stairs, ...newStairs],
       })),
       selected: { kind: "room", id },
+      saveStatus: "unsaved",
+    });
+  },
+
+  populateRoomPreset: (roomId) => {
+    const s = get();
+    const floor = s.data.floors.find((f) => f.floorIndex === s.activeFloorIndex);
+    const room = floor?.rooms.find((r) => r.id === roomId);
+    if (!room) return;
+
+    const preset = buildRoomPreset(room, s.lang, s.activeFloorIndex);
+    const newFurniture: FurnitureItem[] = preset.furniture.map((item) => ({
+      ...item,
+      id: uid("fn"),
+    }));
+    const newOpenings: WallOpening[] = preset.openings.map((op) => ({
+      ...op,
+      id: uid("op"),
+    }));
+    const newStairs: Stair[] = preset.stairs.map((st) => ({
+      ...st,
+      id: uid("st"),
+    }));
+
+    set({
+      past: [...s.past.slice(-39), structuredClone(s.data)],
+      future: [],
+      data: mapActiveFloor(s.data, s.activeFloorIndex, (f) => ({
+        ...f,
+        furniture: [...f.furniture, ...newFurniture],
+        openings: [...f.openings, ...newOpenings],
+        stairs: [...f.stairs, ...newStairs],
+      })),
       saveStatus: "unsaved",
     });
   },
@@ -241,17 +303,46 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
     if (!s.design) return;
     const plotW = Number(s.design.plot_width);
     const plotL = Number(s.design.plot_length);
+    const isMoveOnly =
+      (patch.x !== undefined || patch.y !== undefined) &&
+      patch.width === undefined &&
+      patch.length === undefined;
+
     set({
       past: pushHistory
         ? [...s.past.slice(-39), structuredClone(s.data)]
         : s.past,
       future: pushHistory ? [] : s.future,
-      data: mapActiveFloor(s.data, s.activeFloorIndex, (f) => ({
-        ...f,
-        rooms: f.rooms.map((r) =>
-          r.id === id ? clampRoomToPlot({ ...r, ...patch }, plotW, plotL) : r
-        ),
-      })),
+      data: mapActiveFloor(s.data, s.activeFloorIndex, (f) => {
+        const oldRoom = f.rooms.find((r) => r.id === id);
+        if (!oldRoom) return f;
+        const nextRoom = clampRoomToPlot({ ...oldRoom, ...patch }, plotW, plotL);
+        const dx = isMoveOnly ? nextRoom.x - oldRoom.x : 0;
+        const dy = isMoveOnly ? nextRoom.y - oldRoom.y : 0;
+
+        return {
+          ...f,
+          rooms: f.rooms.map((r) => (r.id === id ? nextRoom : r)),
+          furniture:
+            dx === 0 && dy === 0
+              ? f.furniture
+              : f.furniture.map((item) => {
+                  const cx = item.x + item.width / 2;
+                  const cy = item.y + item.length / 2;
+                  const inside =
+                    cx >= oldRoom.x &&
+                    cx <= oldRoom.x + oldRoom.width &&
+                    cy >= oldRoom.y &&
+                    cy <= oldRoom.y + oldRoom.length;
+                  if (!inside) return item;
+                  return {
+                    ...item,
+                    x: Math.round((item.x + dx) * 100) / 100,
+                    y: Math.round((item.y + dy) * 100) / 100,
+                  };
+                }),
+        };
+      }),
       saveStatus: "unsaved",
     });
   },

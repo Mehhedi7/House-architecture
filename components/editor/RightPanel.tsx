@@ -84,6 +84,7 @@ export function RightPanel() {
     activeFloorIndex,
     selected,
     lang,
+    populateRoomPreset,
     updateRoom,
     updateStair,
     updateFurniture,
@@ -184,10 +185,19 @@ export function RightPanel() {
                   valueFt={selectedRoom.length}
                   onChange={(l) => updateRoom(selectedRoom.id, { length: l }, true)}
                 />
-                <div className="text-xs text-zinc-600 bg-zinc-50 rounded-lg p-2 font-mono">
+                <div className="text-xs text-zinc-600 bg-white border border-zinc-200 rounded-lg p-2 font-mono">
                   Area: {round2(selectedRoom.width * selectedRoom.length)} sq ft •{" "}
                   {getFloorLabel(activeFloorIndex, lang)}
                 </div>
+                <button
+                  type="button"
+                  onClick={() => populateRoomPreset(selectedRoom.id)}
+                  className="w-full min-h-9 rounded-xl border border-[#14532d] bg-[#14532d]/5 hover:bg-[#14532d]/10 text-xs font-medium text-[#14532d] cursor-pointer transition-colors"
+                >
+                  {lang === "bn"
+                    ? "+ সাধারণ আসবাব ও দরজা যোগ করুন"
+                    : "+ Add Common Objects"}
+                </button>
               </div>
             )}
 

@@ -52,7 +52,13 @@ export type FurnitureType =
   | "kitchen_counter"
   | "sink"
   | "commode"
-  | "study_table";
+  | "study_table"
+  | "coffee_table"
+  | "tv_unit"
+  | "fridge"
+  | "shower"
+  | "prayer_mat"
+  | "car";
 
 export interface FurnitureItem {
   id: string;

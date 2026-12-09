@@ -28,22 +28,24 @@ export interface RoomTemplate {
   bn: string;
   defaultWidth: number;
   defaultLength: number;
+  presetEn: string;
+  presetBn: string;
 }
 
 export const ROOM_LIBRARY: RoomTemplate[] = [
-  { type: "bedroom", en: "Bedroom", bn: "শোবার ঘর", defaultWidth: 12, defaultLength: 12 },
-  { type: "master_bedroom", en: "Master Bedroom", bn: "মাস্টার বেডরুম", defaultWidth: 14, defaultLength: 12 },
-  { type: "drawing", en: "Drawing Room", bn: "বসার ঘর", defaultWidth: 14, defaultLength: 12 },
-  { type: "dining", en: "Dining", bn: "খাবার ঘর", defaultWidth: 12, defaultLength: 10 },
-  { type: "kitchen", en: "Kitchen", bn: "রান্নাঘর", defaultWidth: 8, defaultLength: 10 },
-  { type: "bathroom", en: "Bathroom/Toilet", bn: "বাথরুম", defaultWidth: 5, defaultLength: 7 },
-  { type: "veranda", en: "Veranda/Balcony", bn: "বারান্দা", defaultWidth: 10, defaultLength: 4 },
-  { type: "staircase", en: "Staircase", bn: "সিঁড়ি", defaultWidth: 8, defaultLength: 12 },
-  { type: "prayer", en: "Prayer Room", bn: "নামাজের ঘর", defaultWidth: 7, defaultLength: 8 },
-  { type: "store", en: "Store Room", bn: "স্টোর রুম", defaultWidth: 6, defaultLength: 8 },
-  { type: "corridor", en: "Corridor", bn: "করিডোর", defaultWidth: 4, defaultLength: 12 },
-  { type: "garage", en: "Garage/Parking", bn: "গ্যারেজ", defaultWidth: 12, defaultLength: 18 },
-  { type: "lift", en: "Lift", bn: "লিফট", defaultWidth: 6, defaultLength: 6 },
+  { type: "bedroom", en: "Bedroom", bn: "শোবার ঘর", defaultWidth: 12, defaultLength: 12, presetEn: "Bed, Wardrobe, Study Table, Door", presetBn: "খাটের সেট, আলমারি, টেবিল, দরজা" },
+  { type: "master_bedroom", en: "Master Bedroom", bn: "মাস্টার বেডরুম", defaultWidth: 14, defaultLength: 12, presetEn: "Bed, Wardrobe, Sofa, Study, Door", presetBn: "ডাবল বেড, আলমারি, সোফা, দরজা" },
+  { type: "drawing", en: "Drawing Room", bn: "বসার ঘর", defaultWidth: 14, defaultLength: 12, presetEn: "Sofa Set, Coffee Table, TV, Door", presetBn: "সোফা, টেবিল, টিভি ইউনিট, দরজা" },
+  { type: "dining", en: "Dining", bn: "খাবার ঘর", defaultWidth: 12, defaultLength: 10, presetEn: "Dining Table + Chairs, Hand Basin", presetBn: "ডাইনিং টেবিল ও চেয়ার, বেসিন" },
+  { type: "kitchen", en: "Kitchen", bn: "রান্নাঘর", defaultWidth: 8, defaultLength: 10, presetEn: "Counter + Stove + Sink, Fridge", presetBn: "কাউন্টার, চুলা, সিংক, ফ্রিজ" },
+  { type: "bathroom", en: "Bathroom/Toilet", bn: "বাথরুম", defaultWidth: 5, defaultLength: 7, presetEn: "Commode, Basin, Shower, Door", presetBn: "কমোড, বেসিন, শাওয়ার, দরজা" },
+  { type: "veranda", en: "Veranda/Balcony", bn: "বারান্দা", defaultWidth: 10, defaultLength: 4, presetEn: "Seating, Side Table", presetBn: "বসার আসন, ছোট টেবিল" },
+  { type: "staircase", en: "Staircase", bn: "সিঁড়ি", defaultWidth: 8, defaultLength: 12, presetEn: "Staircase Flight, Door", presetBn: "সিঁড়ি ও দরজা" },
+  { type: "prayer", en: "Prayer Room", bn: "নামাজের ঘর", defaultWidth: 7, defaultLength: 8, presetEn: "Prayer Mat, Book Rack, Door", presetBn: "জায়নামাজ, শেলফ, দরজা" },
+  { type: "store", en: "Store Room", bn: "স্টোর রুম", defaultWidth: 6, defaultLength: 8, presetEn: "Storage Rack, Door", presetBn: "স্টোরেজ র‍্যাক, দরজা" },
+  { type: "corridor", en: "Corridor", bn: "করিডোর", defaultWidth: 4, defaultLength: 12, presetEn: "Shoe Rack", presetBn: "জুতার র‍্যাক" },
+  { type: "garage", en: "Garage/Parking", bn: "গ্যারেজ", defaultWidth: 12, defaultLength: 18, presetEn: "Car Parking", presetBn: "গাড়ি পার্কিং" },
+  { type: "lift", en: "Lift", bn: "লিফট", defaultWidth: 6, defaultLength: 6, presetEn: "Lift Door", presetBn: "লিফটের দরজা" },
 ];
 
 export interface FurnitureTemplate {
@@ -60,11 +62,17 @@ export const FURNITURE_LIBRARY: FurnitureTemplate[] = [
   { type: "bed_single", en: "Single Bed", bn: "সিঙ্গেল বেড", defaultWidth: 3.5, defaultLength: 6.5, defaultHeight: 2 },
   { type: "bed_double", en: "Double Bed", bn: "ডাবল বেড", defaultWidth: 6, defaultLength: 6.5, defaultHeight: 2 },
   { type: "sofa", en: "Sofa", bn: "সোফা", defaultWidth: 6.5, defaultLength: 3, defaultHeight: 2.8 },
+  { type: "coffee_table", en: "Center Table", bn: "সেন্টার টেবিল", defaultWidth: 3.5, defaultLength: 2, defaultHeight: 1.5 },
+  { type: "tv_unit", en: "TV Cabinet", bn: "টিভি ক্যাবিনেট", defaultWidth: 5, defaultLength: 1.5, defaultHeight: 2 },
   { type: "wardrobe", en: "Wardrobe", bn: "আলমারি", defaultWidth: 5, defaultLength: 2, defaultHeight: 7 },
   { type: "kitchen_counter", en: "Kitchen Counter", bn: "কিচেন কাউন্টার", defaultWidth: 7, defaultLength: 2, defaultHeight: 3 },
-  { type: "sink", en: "Sink", bn: "সিংক", defaultWidth: 2.5, defaultLength: 1.8, defaultHeight: 2.8 },
+  { type: "fridge", en: "Refrigerator", bn: "ফ্রিজ", defaultWidth: 2.5, defaultLength: 2.5, defaultHeight: 5.5 },
+  { type: "sink", en: "Sink / Basin", bn: "সিংক / বেসিন", defaultWidth: 2.5, defaultLength: 1.8, defaultHeight: 2.8 },
   { type: "commode", en: "Commode", bn: "কমোড", defaultWidth: 1.8, defaultLength: 2.3, defaultHeight: 1.5 },
+  { type: "shower", en: "Shower Area", bn: "শাওয়ার", defaultWidth: 3, defaultLength: 3, defaultHeight: 7 },
   { type: "study_table", en: "Study Table", bn: "পড়ার টেবিল", defaultWidth: 4, defaultLength: 2, defaultHeight: 2.5 },
+  { type: "prayer_mat", en: "Prayer Mat", bn: "জায়নামাজ", defaultWidth: 2.5, defaultLength: 4, defaultHeight: 0.1 },
+  { type: "car", en: "Car", bn: "গাড়ি", defaultWidth: 6, defaultLength: 13, defaultHeight: 4.8 },
 ];
 
 export function getFloorLabel(index: number, lang: Language): string {

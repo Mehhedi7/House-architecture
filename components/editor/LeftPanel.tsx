@@ -17,7 +17,9 @@ export function LeftPanel({ onItemAdded }: { onItemAdded?: () => void }) {
     data,
     activeFloorIndex,
     selected,
+    includeCommonObjects,
     lang,
+    setIncludeCommonObjects,
     addRoom,
     addStair,
     addFurniture,
@@ -96,49 +98,72 @@ export function LeftPanel({ onItemAdded }: { onItemAdded?: () => void }) {
 
       <div className="flex-1 overflow-y-auto p-3 space-y-2">
         {tab === "rooms" && (
-          <div className="grid grid-cols-1 gap-1.5">
-            {ROOM_LIBRARY.map((tmpl) => {
-              const style = ROOM_STYLES[tmpl.type];
-              return (
-                <button
-                  key={tmpl.type}
-                  type="button"
-                  onClick={() => {
-                    const count = (floor?.rooms.length || 0) % 5;
-                    addRoom({
-                      type: tmpl.type,
-                      name: lang === "bn" ? tmpl.bn : tmpl.en,
-                      x: 2 + count * 2,
-                      y: 2 + count * 2,
-                      width: Math.min(tmpl.defaultWidth, plotW),
-                      length: Math.min(tmpl.defaultLength, plotL),
-                      rotation: 0,
-                    });
-                    onItemAdded?.();
-                  }}
-                  className="min-h-11 w-full rounded-xl border border-zinc-200 bg-white hover:border-[#14532d] hover:shadow-xs px-2.5 py-2 text-left transition-all cursor-pointer flex items-center gap-2.5"
-                >
-                  <span
-                    className="w-7 h-7 rounded-lg border shrink-0"
-                    style={{
-                      backgroundColor: style.fill,
-                      borderColor: style.accent,
+          <div className="space-y-2">
+            <label className="flex items-center gap-2 rounded-xl border border-zinc-200 bg-white px-2.5 py-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={includeCommonObjects}
+                onChange={(e) => setIncludeCommonObjects(e.target.checked)}
+                className="h-4 w-4 accent-[#14532d]"
+              />
+              <span className="text-[11px] font-medium text-zinc-800">
+                {lang === "bn"
+                  ? "প্রয়োজনীয় আসবাবপত্রসহ যোগ করুন"
+                  : "Include readymade objects"}
+              </span>
+            </label>
+
+            <div className="grid grid-cols-1 gap-1.5">
+              {ROOM_LIBRARY.map((tmpl) => {
+                const style = ROOM_STYLES[tmpl.type];
+                return (
+                  <button
+                    key={tmpl.type}
+                    type="button"
+                    onClick={() => {
+                      const count = (floor?.rooms.length || 0) % 5;
+                      addRoom({
+                        type: tmpl.type,
+                        name: lang === "bn" ? tmpl.bn : tmpl.en,
+                        x: 2 + count * 2,
+                        y: 2 + count * 2,
+                        width: Math.min(tmpl.defaultWidth, plotW),
+                        length: Math.min(tmpl.defaultLength, plotL),
+                        rotation: 0,
+                      });
+                      onItemAdded?.();
                     }}
-                  />
-                  <div className="flex-1 min-w-0">
-                    <div className="text-xs font-medium text-zinc-900 truncate">
-                      {lang === "bn" ? tmpl.bn : tmpl.en}
+                    className="min-h-12 w-full rounded-xl border border-zinc-200 bg-white hover:border-[#14532d] hover:shadow-xs px-2.5 py-2 text-left transition-all cursor-pointer flex items-center gap-2.5"
+                  >
+                    <span
+                      className="w-7 h-7 rounded-lg border shrink-0"
+                      style={{
+                        backgroundColor: style.fill,
+                        borderColor: style.accent,
+                      }}
+                    />
+                    <div className="flex-1 min-w-0">
+                      <div className="text-xs font-medium text-zinc-900 truncate">
+                        {lang === "bn" ? tmpl.bn : tmpl.en}{" "}
+                        <span className="font-normal text-zinc-400 text-[10px]">
+                          ({lang === "bn" ? tmpl.en : tmpl.bn})
+                        </span>
+                      </div>
+                      <div className="text-[10px] text-zinc-500 truncate">
+                        {includeCommonObjects
+                          ? lang === "bn"
+                            ? tmpl.presetBn
+                            : tmpl.presetEn
+                          : `${tmpl.defaultWidth}' × ${tmpl.defaultLength}'`}
+                      </div>
                     </div>
-                    <div className="text-[11px] text-zinc-500 truncate">
-                      {lang === "bn" ? tmpl.en : tmpl.bn}
-                    </div>
-                  </div>
-                  <span className="text-[11px] font-mono text-zinc-500 shrink-0">
-                    {tmpl.defaultWidth}&apos;×{tmpl.defaultLength}&apos;
-                  </span>
-                </button>
-              );
-            })}
+                    <span className="text-[11px] font-mono text-zinc-500 shrink-0">
+                      {tmpl.defaultWidth}&apos;×{tmpl.defaultLength}&apos;
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         )}
 

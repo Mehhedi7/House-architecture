@@ -404,6 +404,185 @@ export function Svg2DFurniture({
     );
   }
 
+  if (type === "coffee_table") {
+    return (
+      <g>
+        <rect
+          x={0}
+          y={0}
+          width={w}
+          height={l}
+          rx={0.25}
+          fill={colored ? "#b45309" : "#ffffff"}
+          stroke={stroke}
+          strokeWidth={sw}
+        />
+        <rect
+          x={0.18}
+          y={0.18}
+          width={Math.max(0.4, w - 0.36)}
+          height={Math.max(0.4, l - 0.36)}
+          rx={0.12}
+          fill={colored ? "#d97706" : "#ffffff"}
+          stroke={stroke}
+          strokeWidth={sw * 0.6}
+        />
+      </g>
+    );
+  }
+
+  if (type === "tv_unit") {
+    return (
+      <g>
+        <rect
+          x={0}
+          y={0}
+          width={w}
+          height={l}
+          rx={0.08}
+          fill={colored ? "#475569" : "#ffffff"}
+          stroke={stroke}
+          strokeWidth={sw}
+        />
+        {/* TV screen bar */}
+        <rect
+          x={w * 0.12}
+          y={l * 0.28}
+          width={w * 0.76}
+          height={Math.max(0.18, l * 0.22)}
+          rx={0.06}
+          fill={colored ? "#0f172a" : "#e4e4e7"}
+          stroke={stroke}
+          strokeWidth={sw * 0.6}
+        />
+      </g>
+    );
+  }
+
+  if (type === "fridge") {
+    return (
+      <g>
+        <rect
+          x={0}
+          y={0}
+          width={w}
+          height={l}
+          rx={0.15}
+          fill={colored ? "#e2e8f0" : "#ffffff"}
+          stroke={stroke}
+          strokeWidth={sw}
+        />
+        <line
+          x1={0.1}
+          y1={l * 0.85}
+          x2={w - 0.1}
+          y2={l * 0.85}
+          stroke={stroke}
+          strokeWidth={sw * 0.7}
+        />
+        <rect
+          x={w * 0.72}
+          y={l * 0.88}
+          width={w * 0.18}
+          height={0.08}
+          fill={stroke}
+        />
+      </g>
+    );
+  }
+
+  if (type === "shower") {
+    return (
+      <g>
+        <rect
+          x={0}
+          y={0}
+          width={w}
+          height={l}
+          rx={0.12}
+          fill={colored ? "#e0f2fe" : "#ffffff"}
+          stroke={stroke}
+          strokeWidth={sw}
+        />
+        <line x1={0.15} y1={0.15} x2={w - 0.15} y2={l - 0.15} stroke="#94a3b8" strokeWidth={sw * 0.5} strokeDasharray="0.2 0.15" />
+        <line x1={w - 0.15} y1={0.15} x2={0.15} y2={l - 0.15} stroke="#94a3b8" strokeWidth={sw * 0.5} strokeDasharray="0.2 0.15" />
+        <circle cx={w / 2} cy={l / 2} r={Math.min(0.24, w * 0.1)} fill={colored ? "#64748b" : "#ffffff"} stroke={stroke} strokeWidth={sw * 0.7} />
+      </g>
+    );
+  }
+
+  if (type === "prayer_mat") {
+    return (
+      <g>
+        <rect
+          x={0}
+          y={0}
+          width={w}
+          height={l}
+          rx={0.1}
+          fill={colored ? "#15803d" : "#ffffff"}
+          stroke={stroke}
+          strokeWidth={sw}
+        />
+        <rect
+          x={w * 0.14}
+          y={l * 0.12}
+          width={w * 0.72}
+          height={l * 0.76}
+          rx={0.08}
+          fill="none"
+          stroke={colored ? "#bbf7d0" : stroke}
+          strokeWidth={sw * 0.7}
+        />
+        {/* Mihrab arch hint */}
+        <path
+          d={`M ${w * 0.25} ${l * 0.35} Q ${w * 0.5} ${l * 0.16} ${w * 0.75} ${l * 0.35}`}
+          fill="none"
+          stroke={colored ? "#bbf7d0" : stroke}
+          strokeWidth={sw * 0.7}
+        />
+      </g>
+    );
+  }
+
+  if (type === "car") {
+    return (
+      <g>
+        <rect
+          x={0}
+          y={0}
+          width={w}
+          height={l}
+          rx={0.7}
+          fill={colored ? "#94a3b8" : "#ffffff"}
+          stroke={stroke}
+          strokeWidth={sw}
+        />
+        {/* Windshield & roof */}
+        <rect
+          x={w * 0.14}
+          y={l * 0.22}
+          width={w * 0.72}
+          height={l * 0.52}
+          rx={0.35}
+          fill={colored ? "#334155" : "#f4f4f5"}
+          stroke={stroke}
+          strokeWidth={sw * 0.7}
+        />
+        <rect
+          x={w * 0.18}
+          y={l * 0.34}
+          width={w * 0.64}
+          height={l * 0.26}
+          rx={0.2}
+          fill={colored ? "#cbd5e1" : "#ffffff"}
+          stroke={stroke}
+          strokeWidth={sw * 0.6}
+        />
+      </g>
+    );
+  }
+
   // Study table with chair
   return (
     <g>
