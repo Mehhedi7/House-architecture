@@ -26,9 +26,9 @@ function LoginForm() {
     setLoading(true);
     setWakingUp(false);
 
-    const supabase = createClient();
-
     try {
+      const supabase = createClient();
+
       if (mode === "login") {
         const result = await withSupabaseRetry(
           async () => {
@@ -102,8 +102,13 @@ function LoginForm() {
           setWakingUp(false);
         }
       }
-    } catch {
-      setErrorMsg("Taking a moment to wake up, please wait... Please tap Retry.");
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "";
+      setErrorMsg(
+        msg
+          ? `Connection error: ${msg}`
+          : "Taking a moment to wake up, please wait... Please tap Retry."
+      );
       setLoading(false);
       setWakingUp(false);
     }
