@@ -8,7 +8,10 @@ import {
   snapValue,
 } from "@/lib/geometry";
 import { formatFeetInches } from "@/lib/units";
-import { UI_TEXT } from "@/lib/constants";
+import { ROOM_STYLES, UI_TEXT } from "@/lib/constants";
+import { Svg2DPatterns } from "./Svg2DPatterns";
+import { Svg2DFurniture } from "./Svg2DFurniture";
+import { FurnitureItem, Room } from "@/lib/types";
 
 type DragState =
   | {
@@ -54,12 +57,77 @@ type DragState =
     }
   | null;
 
+interface LabelBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+function boxesOverlap(a: LabelBox, b: LabelBox): boolean {
+  return (
+    a.x < b.x + b.w &&
+    a.x + a.w > b.x &&
+    a.y < b.y + b.h &&
+    a.y + a.h > b.y
+  );
+}
+
+function findRoomLabelPos(
+  room: Room,
+  furniture: FurnitureItem[],
+  placedLabels: LabelBox[]
+): LabelBox {
+  const chipW = Math.min(Math.max(4.5, room.width * 0.72), room.width - 0.6);
+  const chipH = Math.min(2.6, Math.max(1.8, room.length * 0.35));
+
+  const candidates: LabelBox[] = [
+    // Center
+    {
+      x: room.x + (room.width - chipW) / 2,
+      y: room.y + (room.length - chipH) / 2,
+      w: chipW,
+      h: chipH,
+    },
+    // Top-left
+    { x: room.x + 0.4, y: room.y + 0.4, w: chipW, h: chipH },
+    // Bottom-right
+    {
+      x: room.x + room.width - chipW - 0.4,
+      y: room.y + room.length - chipH - 0.4,
+      w: chipW,
+      h: chipH,
+    },
+    // Top-right
+    { x: room.x + room.width - chipW - 0.4, y: room.y + 0.4, w: chipW, h: chipH },
+    // Bottom-left
+    { x: room.x + 0.4, y: room.y + room.length - chipH - 0.4, w: chipW, h: chipH },
+  ];
+
+  const furnBoxes: LabelBox[] = furniture.map((f) => ({
+    x: f.x,
+    y: f.y,
+    w: f.width,
+    h: f.length,
+  }));
+
+  for (const c of candidates) {
+    const hitsFurn = furnBoxes.some((fb) => boxesOverlap(c, fb));
+    const hitsLabel = placedLabels.some((lb) => boxesOverlap(c, lb));
+    if (!hitsFurn && !hitsLabel) {
+      return c;
+    }
+  }
+  return candidates[0];
+}
+
 export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
   const {
     design,
     data,
     activeFloorIndex,
     selected,
+    render2DMode,
     gridSnapFt,
     lang,
     setSelected,
@@ -71,13 +139,17 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
 
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [drag, setDrag] = useState<DragState>(null);
+  const [hoveredFurnId, setHoveredFurnId] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
 
   if (!design) return null;
 
   const t = UI_TEXT[lang];
+  const colored = render2DMode === "colored";
   const plotW = Number(design.plot_width) || 30;
   const plotL = Number(design.plot_length) || 40;
+  const wallFt = Math.max(0.25, (Number(design.wall_thickness) || 5) / 12);
+
   const floor = data.floors[activeFloorIndex] || {
     floorIndex: activeFloorIndex,
     name: "Floor",
@@ -88,7 +160,7 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
   };
 
   const overlappingIds = findOverlappingRoomIds(floor.rooms);
-  const pad = 4; // feet padding around plot in SVG coordinates
+  const pad = 4;
   const vbW = (plotW + pad * 2) / zoom;
   const vbH = (plotL + pad * 2) / zoom;
   const vbX = -pad + (plotW + pad * 2 - vbW) / 2;
@@ -153,19 +225,20 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
   }
 
   const gridLinesX = [];
-  for (let x = 0; x <= plotW; x += gridSnapFt) {
-    gridLinesX.push(x);
-  }
+  for (let x = 0; x <= plotW; x += gridSnapFt) gridLinesX.push(x);
   const gridLinesY = [];
-  for (let y = 0; y <= plotL; y += gridSnapFt) {
-    gridLinesY.push(y);
-  }
+  for (let y = 0; y <= plotL; y += gridSnapFt) gridLinesY.push(y);
+
+  const placedLabels: LabelBox[] = [];
 
   return (
-    <div className="relative w-full h-full bg-white flex flex-col overflow-hidden select-none">
-      {/* Overlap warning */}
+    <div
+      className={`relative w-full h-full flex flex-col overflow-hidden select-none ${
+        colored ? "bg-[#f3f3f0]" : "bg-white"
+      }`}
+    >
       {overlappingIds.size > 0 && (
-        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-10 rounded-full border border-amber-400 bg-amber-50 px-3.5 py-1 text-xs font-medium text-amber-900 shadow-xs">
+        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-10 rounded-full border border-red-300 bg-red-50 px-3.5 py-1 text-xs font-medium text-red-800 shadow-xs">
           {t.overlapWarning}
         </div>
       )}
@@ -204,6 +277,8 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
           if (e.target === svgRef.current) setSelected(null);
         }}
       >
+        <Svg2DPatterns />
+
         {/* Plot Background */}
         <rect
           x={0}
@@ -211,8 +286,8 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
           width={plotW}
           height={plotL}
           fill="#ffffff"
-          stroke="#09090b"
-          strokeWidth={0.18}
+          stroke="#18181b"
+          strokeWidth={0.22}
         />
 
         {/* Grid lines */}
@@ -225,8 +300,8 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
               x2={x}
               y2={plotL}
               stroke="#09090b"
-              strokeWidth={x % 5 === 0 ? 0.05 : 0.02}
-              opacity={x % 5 === 0 ? 0.18 : 0.08}
+              strokeWidth={x % 5 === 0 ? 0.045 : 0.02}
+              opacity={x % 5 === 0 ? 0.16 : 0.07}
             />
           ))}
           {gridLinesY.map((y) => (
@@ -237,8 +312,8 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
               x2={plotW}
               y2={y}
               stroke="#09090b"
-              strokeWidth={y % 5 === 0 ? 0.05 : 0.02}
-              opacity={y % 5 === 0 ? 0.18 : 0.08}
+              strokeWidth={y % 5 === 0 ? 0.045 : 0.02}
+              opacity={y % 5 === 0 ? 0.16 : 0.07}
             />
           ))}
         </g>
@@ -249,7 +324,8 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
           y={-0.8}
           textAnchor="middle"
           fontSize={0.95}
-          fill="#52525b"
+          fontWeight={600}
+          fill="#3f3f46"
           fontFamily="monospace"
         >
           {formatFeetInches(plotW)}
@@ -259,19 +335,20 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
           y={plotL / 2}
           textAnchor="middle"
           fontSize={0.95}
-          fill="#52525b"
+          fontWeight={600}
+          fill="#3f3f46"
           fontFamily="monospace"
           transform={`rotate(-90 -1.1 ${plotL / 2})`}
         >
           {formatFeetInches(plotL)}
         </text>
 
-        {/* Rooms */}
+        {/* Rooms (Floors + Walls) */}
         {floor.rooms.map((room) => {
           const isSelected =
             selected?.kind === "room" && selected.id === room.id;
           const isOverlap = overlappingIds.has(room.id);
-          const area = Math.round(room.width * room.length);
+          const style = ROOM_STYLES[room.type] || ROOM_STYLES.bedroom;
 
           return (
             <g key={room.id}>
@@ -280,10 +357,29 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
                 y={room.y}
                 width={room.width}
                 height={room.length}
-                fill={isOverlap ? "#fef2f2" : "#ffffff"}
-                fillOpacity={0.9}
-                stroke={isOverlap ? "#dc2626" : "#09090b"}
-                strokeWidth={isSelected ? 0.28 : 0.16}
+                fill={
+                  isOverlap
+                    ? "#fee2e2"
+                    : colored
+                    ? `url(#pat-${style.pattern})`
+                    : "#ffffff"
+                }
+                stroke={
+                  isOverlap
+                    ? "#dc2626"
+                    : isSelected
+                    ? "#14532d"
+                    : colored
+                    ? "#27272a"
+                    : "#09090b"
+                }
+                strokeWidth={
+                  isSelected
+                    ? Math.max(wallFt, 0.35)
+                    : colored
+                    ? wallFt
+                    : 0.16
+                }
                 className={readOnly ? "" : "cursor-move"}
                 onPointerDown={(e) => {
                   e.stopPropagation();
@@ -303,44 +399,9 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
                 }}
               />
 
-              {/* Room Labels */}
-              <g pointerEvents="none">
-                <text
-                  x={room.x + room.width / 2}
-                  y={room.y + room.length / 2 - 0.45}
-                  textAnchor="middle"
-                  fontSize={Math.min(1.0, room.width * 0.14)}
-                  fontWeight={600}
-                  fill="#09090b"
-                >
-                  {room.name}
-                </text>
-                <text
-                  x={room.x + room.width / 2}
-                  y={room.y + room.length / 2 + 0.55}
-                  textAnchor="middle"
-                  fontSize={Math.min(0.78, room.width * 0.11)}
-                  fill="#52525b"
-                  fontFamily="monospace"
-                >
-                  {formatFeetInches(room.width)} × {formatFeetInches(room.length)}
-                </text>
-                <text
-                  x={room.x + room.width / 2}
-                  y={room.y + room.length / 2 + 1.45}
-                  textAnchor="middle"
-                  fontSize={Math.min(0.7, room.width * 0.1)}
-                  fill="#71717a"
-                  fontFamily="monospace"
-                >
-                  {area} sq ft
-                </text>
-              </g>
-
               {/* Resize Handles */}
               {isSelected && !readOnly && (
                 <>
-                  {/* Bottom-Right Corner */}
                   <rect
                     x={room.x + room.width - 0.55}
                     y={room.y + room.length - 0.55}
@@ -366,13 +427,12 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
                       });
                     }}
                   />
-                  {/* Right Edge */}
                   <rect
                     x={room.x + room.width - 0.4}
                     y={room.y + room.length / 2 - 0.5}
                     width={0.8}
                     height={1.0}
-                    fill="#09090b"
+                    fill="#14532d"
                     stroke="#ffffff"
                     strokeWidth={0.1}
                     className="cursor-ew-resize"
@@ -392,13 +452,12 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
                       });
                     }}
                   />
-                  {/* Bottom Edge */}
                   <rect
                     x={room.x + room.width / 2 - 0.5}
                     y={room.y + room.length - 0.4}
                     width={1.0}
                     height={0.8}
-                    fill="#09090b"
+                    fill="#14532d"
                     stroke="#ffffff"
                     strokeWidth={0.1}
                     className="cursor-ns-resize"
@@ -424,7 +483,7 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
           );
         })}
 
-        {/* Stairs */}
+        {/* Stairs (Detailed treads, handrail, UP arrow, non-clipped chip) */}
         {floor.stairs.map((stair) => {
           const isSelected =
             selected?.kind === "stair" && selected.id === stair.id;
@@ -457,54 +516,126 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
                 y={stair.y}
                 width={m.boxWidth}
                 height={m.boxLength}
-                fill="#fafafa"
-                stroke={isSelected ? "#14532d" : "#09090b"}
+                fill={colored ? "#e4e4e7" : "#ffffff"}
+                stroke={isSelected ? "#14532d" : "#27272a"}
                 strokeWidth={isSelected ? 0.24 : 0.14}
               />
+
+              {/* Alternating treads */}
               {Array.from({ length: stepLines }, (_, idx) => {
-                const pos = ((idx + 1) / (stepLines + 1)) * m.boxLength;
+                const treadH = m.boxLength / stepLines;
+                const yPos = stair.y + idx * treadH;
                 return (
-                  <line
+                  <rect
                     key={idx}
-                    x1={stair.x}
-                    y1={stair.y + pos}
-                    x2={stair.x + m.boxWidth}
-                    y2={stair.y + pos}
-                    stroke="#09090b"
-                    strokeWidth={0.07}
+                    x={stair.x + 0.08}
+                    y={yPos}
+                    width={Math.max(0.2, m.boxWidth - 0.16)}
+                    height={treadH}
+                    fill={
+                      colored
+                        ? idx % 2 === 0
+                          ? "#f4f4f5"
+                          : "#d4d4d8"
+                        : "#ffffff"
+                    }
+                    stroke="#52525b"
+                    strokeWidth={0.04}
                   />
                 );
               })}
+
+              {/* Landing platform highlight for L-shape / U-shape */}
+              {stair.type !== "straight" && (
+                <rect
+                  x={stair.x + 0.1}
+                  y={stair.y + m.boxLength - stair.width}
+                  width={Math.max(0.5, m.boxWidth - 0.2)}
+                  height={Math.min(stair.width, m.boxLength * 0.4)}
+                  fill={colored ? "#cbd5e1" : "#f4f4f5"}
+                  stroke="#3f3f46"
+                  strokeWidth={0.06}
+                />
+              )}
+
+              {/* Handrail + UP arrow */}
+              <line
+                x1={stair.x + 0.25}
+                y1={stair.y + 0.2}
+                x2={stair.x + 0.25}
+                y2={stair.y + m.boxLength - 0.2}
+                stroke="#18181b"
+                strokeWidth={0.1}
+              />
+              <line
+                x1={stair.x + m.boxWidth / 2}
+                y1={stair.y + m.boxLength - 0.6}
+                x2={stair.x + m.boxWidth / 2}
+                y2={stair.y + 0.6}
+                stroke="#14532d"
+                strokeWidth={0.12}
+              />
+              <polyline
+                points={`${stair.x + m.boxWidth / 2 - 0.35},${stair.y + 1.1} ${stair.x + m.boxWidth / 2},${stair.y + 0.5} ${stair.x + m.boxWidth / 2 + 0.35},${stair.y + 1.1}`}
+                fill="none"
+                stroke="#14532d"
+                strokeWidth={0.12}
+              />
               <text
                 x={stair.x + m.boxWidth / 2}
-                y={stair.y + m.boxLength / 2}
+                y={stair.y + m.boxLength - 0.8}
                 textAnchor="middle"
-                fontSize={0.75}
-                fontWeight={600}
-                fill="#09090b"
+                fontSize={0.65}
+                fontWeight={700}
+                fill="#14532d"
                 pointerEvents="none"
               >
-                STAIR ({m.numRisers})
+                UP
               </text>
+
+              {/* Non-clipped chip next to stair */}
+              <g pointerEvents="none">
+                <rect
+                  x={stair.x}
+                  y={stair.y - 1.35}
+                  width={Math.max(4.8, m.boxWidth)}
+                  height={1.15}
+                  rx={0.25}
+                  fill="#ffffff"
+                  stroke="#d4d4d8"
+                  strokeWidth={0.06}
+                />
+                <text
+                  x={stair.x + Math.max(4.8, m.boxWidth) / 2}
+                  y={stair.y - 0.58}
+                  textAnchor="middle"
+                  fontSize={0.62}
+                  fontWeight={600}
+                  fill="#18181b"
+                >
+                  Stair • {m.numRisers} steps
+                </text>
+              </g>
             </g>
           );
         })}
 
-        {/* Furniture */}
+        {/* Furniture (Detailed SVG Icons) */}
         {floor.furniture.map((item) => {
           const isSelected =
             selected?.kind === "furniture" && selected.id === item.id;
+          const isHovered = hoveredFurnId === item.id;
+
           return (
-            <g key={item.id}>
-              <rect
-                x={item.x}
-                y={item.y}
-                width={item.width}
-                height={item.length}
-                fill="#ffffff"
-                stroke={isSelected ? "#14532d" : "#09090b"}
-                strokeWidth={isSelected ? 0.2 : 0.1}
-                strokeDasharray={isSelected ? undefined : "0.3 0.15"}
+            <g
+              key={item.id}
+              onPointerEnter={() => setHoveredFurnId(item.id)}
+              onPointerLeave={() =>
+                setHoveredFurnId((id) => (id === item.id ? null : id))
+              }
+            >
+              <g
+                transform={`translate(${item.x}, ${item.y})`}
                 className={readOnly ? "" : "cursor-move"}
                 onPointerDown={(e) => {
                   e.stopPropagation();
@@ -522,17 +653,46 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
                     origY: item.y,
                   });
                 }}
-              />
-              <text
-                x={item.x + item.width / 2}
-                y={item.y + item.length / 2 + 0.22}
-                textAnchor="middle"
-                fontSize={Math.min(0.65, item.width * 0.18)}
-                fill="#27272a"
-                pointerEvents="none"
               >
-                {item.label}
-              </text>
+                <Svg2DFurniture item={item} colored={colored} />
+                {isSelected && (
+                  <rect
+                    x={-0.08}
+                    y={-0.08}
+                    width={item.width + 0.16}
+                    height={item.length + 0.16}
+                    fill="none"
+                    stroke="#14532d"
+                    strokeWidth={0.14}
+                    pointerEvents="none"
+                  />
+                )}
+              </g>
+
+              {/* Show furniture name only on hover or selection */}
+              {(isSelected || isHovered) && (
+                <g pointerEvents="none">
+                  <rect
+                    x={item.x + item.width / 2 - 2.6}
+                    y={item.y - 1.35}
+                    width={5.2}
+                    height={1.1}
+                    rx={0.25}
+                    fill="#18181b"
+                  />
+                  <text
+                    x={item.x + item.width / 2}
+                    y={item.y - 0.62}
+                    textAnchor="middle"
+                    fontSize={0.58}
+                    fontWeight={500}
+                    fill="#ffffff"
+                  >
+                    {item.label}
+                  </text>
+                </g>
+              )}
+
               {isSelected && !readOnly && (
                 <rect
                   x={item.x + item.width - 0.45}
@@ -574,27 +734,46 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
           let y1 = room.y;
           let x2 = room.x;
           let y2 = room.y;
+          let arcPath = "";
+          let leafX2 = x1;
+          let leafY2 = y1;
 
           if (op.wall === "north") {
-            x1 = room.x + Math.min(op.offsetFt, Math.max(0, room.width - op.widthFt));
+            const w = Math.min(op.widthFt, room.width);
+            x1 = room.x + Math.min(op.offsetFt, Math.max(0, room.width - w));
             y1 = room.y;
-            x2 = x1 + Math.min(op.widthFt, room.width);
+            x2 = x1 + w;
             y2 = room.y;
+            leafX2 = x1;
+            leafY2 = y1 + w;
+            arcPath = `M ${x2} ${y2} A ${w} ${w} 0 0 1 ${leafX2} ${leafY2}`;
           } else if (op.wall === "south") {
-            x1 = room.x + Math.min(op.offsetFt, Math.max(0, room.width - op.widthFt));
+            const w = Math.min(op.widthFt, room.width);
+            x1 = room.x + Math.min(op.offsetFt, Math.max(0, room.width - w));
             y1 = room.y + room.length;
-            x2 = x1 + Math.min(op.widthFt, room.width);
+            x2 = x1 + w;
             y2 = y1;
+            leafX2 = x1;
+            leafY2 = y1 - w;
+            arcPath = `M ${x2} ${y2} A ${w} ${w} 0 0 0 ${leafX2} ${leafY2}`;
           } else if (op.wall === "west") {
+            const w = Math.min(op.widthFt, room.length);
             x1 = room.x;
-            y1 = room.y + Math.min(op.offsetFt, Math.max(0, room.length - op.widthFt));
+            y1 = room.y + Math.min(op.offsetFt, Math.max(0, room.length - w));
             x2 = room.x;
-            y2 = y1 + Math.min(op.widthFt, room.length);
+            y2 = y1 + w;
+            leafX2 = x1 + w;
+            leafY2 = y1;
+            arcPath = `M ${x2} ${y2} A ${w} ${w} 0 0 0 ${leafX2} ${leafY2}`;
           } else {
+            const w = Math.min(op.widthFt, room.length);
             x1 = room.x + room.width;
-            y1 = room.y + Math.min(op.offsetFt, Math.max(0, room.length - op.widthFt));
+            y1 = room.y + Math.min(op.offsetFt, Math.max(0, room.length - w));
             x2 = x1;
-            y2 = y1 + Math.min(op.widthFt, room.length);
+            y2 = y1 + w;
+            leafX2 = x1 - w;
+            leafY2 = y1;
+            arcPath = `M ${x2} ${y2} A ${w} ${w} 0 0 1 ${leafX2} ${leafY2}`;
           }
 
           return (
@@ -606,25 +785,101 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
                 setSelected({ kind: "opening", id: op.id });
               }}
             >
-              {/* White gap */}
+              {/* Wall gap */}
               <line
                 x1={x1}
                 y1={y1}
                 x2={x2}
                 y2={y2}
                 stroke="#ffffff"
-                strokeWidth={0.34}
+                strokeWidth={wallFt + 0.12}
               />
-              {/* Door or Window mark */}
-              <line
-                x1={x1}
-                y1={y1}
-                x2={x2}
-                y2={y2}
-                stroke={isSelected ? "#14532d" : "#09090b"}
-                strokeWidth={op.type === "window" ? 0.22 : 0.1}
-                strokeDasharray={op.type === "door" ? "0.25 0.15" : undefined}
+
+              {op.type === "door" ? (
+                <>
+                  <path
+                    d={arcPath}
+                    fill="none"
+                    stroke={isSelected ? "#14532d" : "#52525b"}
+                    strokeWidth={0.07}
+                    strokeDasharray="0.2 0.14"
+                  />
+                  <line
+                    x1={x1}
+                    y1={y1}
+                    x2={leafX2}
+                    y2={leafY2}
+                    stroke={isSelected ? "#14532d" : "#78350f"}
+                    strokeWidth={0.14}
+                  />
+                </>
+              ) : (
+                <>
+                  {/* Window double line + light blue glass fill */}
+                  <line
+                    x1={x1}
+                    y1={y1}
+                    x2={x2}
+                    y2={y2}
+                    stroke={colored ? "#bae6fd" : "#e4e4e7"}
+                    strokeWidth={wallFt * 0.85}
+                  />
+                  <line
+                    x1={x1}
+                    y1={y1}
+                    x2={x2}
+                    y2={y2}
+                    stroke={isSelected ? "#14532d" : "#0284c7"}
+                    strokeWidth={0.08}
+                  />
+                </>
+              )}
+            </g>
+          );
+        })}
+
+        {/* Room Label Chips (Rendered last so they never hide under furniture, shifted to avoid overlap) */}
+        {floor.rooms.map((room) => {
+          const box = findRoomLabelPos(room, floor.furniture, placedLabels);
+          placedLabels.push(box);
+          const area = Math.round(room.width * room.length);
+          const cx = box.x + box.w / 2;
+          const cy = box.y + box.h / 2;
+
+          return (
+            <g key={`lbl_${room.id}`} pointerEvents="none">
+              <rect
+                x={box.x}
+                y={box.y}
+                width={box.w}
+                height={box.h}
+                rx={0.35}
+                fill="#ffffff"
+                fillOpacity={0.94}
+                stroke="#d4d4d8"
+                strokeWidth={0.06}
               />
+              <text
+                x={cx}
+                y={cy - 0.25}
+                textAnchor="middle"
+                fontSize={Math.min(0.75, box.w * 0.15)}
+                fontWeight={600}
+                fill="#18181b"
+              >
+                {room.name}
+              </text>
+              <text
+                x={cx}
+                y={cy + 0.45}
+                textAnchor="middle"
+                fontSize={Math.min(0.58, box.w * 0.12)}
+                fill="#52525b"
+                fontFamily="monospace"
+              >
+                {formatFeetInches(room.width)}×{formatFeetInches(room.length)} •{" "}
+                {area}sf
+              </text>
             </g>
           );
         })}

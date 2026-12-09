@@ -5,9 +5,11 @@ import { usePlannerStore } from "@/store/usePlannerStore";
 import {
   FURNITURE_LIBRARY,
   ROOM_LIBRARY,
+  ROOM_STYLES,
   UI_TEXT,
 } from "@/lib/constants";
 import { StairType } from "@/lib/types";
+import { Svg2DFurniture } from "./Svg2DFurniture";
 
 export function LeftPanel({ onItemAdded }: { onItemAdded?: () => void }) {
   const {
@@ -67,8 +69,8 @@ export function LeftPanel({ onItemAdded }: { onItemAdded?: () => void }) {
   }
 
   return (
-    <div className="flex flex-col h-full bg-white">
-      <div className="grid grid-cols-4 border-b border-zinc-200 p-1 gap-1 shrink-0">
+    <div className="flex flex-col h-full bg-[#f8f8f6]">
+      <div className="grid grid-cols-4 border-b border-zinc-200 p-1 gap-1 shrink-0 bg-white">
         {(
           [
             { id: "rooms", label: t.rooms },
@@ -83,7 +85,7 @@ export function LeftPanel({ onItemAdded }: { onItemAdded?: () => void }) {
             onClick={() => setTab(item.id)}
             className={`py-2 px-1 text-[11px] font-medium rounded-lg transition-colors cursor-pointer truncate ${
               tab === item.id
-                ? "bg-zinc-900 text-white"
+                ? "bg-[#14532d] text-white"
                 : "text-zinc-600 hover:bg-zinc-100"
             }`}
           >
@@ -95,38 +97,48 @@ export function LeftPanel({ onItemAdded }: { onItemAdded?: () => void }) {
       <div className="flex-1 overflow-y-auto p-3 space-y-2">
         {tab === "rooms" && (
           <div className="grid grid-cols-1 gap-1.5">
-            {ROOM_LIBRARY.map((tmpl) => (
-              <button
-                key={tmpl.type}
-                type="button"
-                onClick={() => {
-                  const count = (floor?.rooms.length || 0) % 5;
-                  addRoom({
-                    type: tmpl.type,
-                    name: lang === "bn" ? tmpl.bn : tmpl.en,
-                    x: 2 + count * 2,
-                    y: 2 + count * 2,
-                    width: Math.min(tmpl.defaultWidth, plotW),
-                    length: Math.min(tmpl.defaultLength, plotL),
-                    rotation: 0,
-                  });
-                  onItemAdded?.();
-                }}
-                className="min-h-11 w-full rounded-xl border border-zinc-200 hover:border-zinc-900 hover:bg-zinc-50 px-3 py-2 text-left transition-colors cursor-pointer flex items-center justify-between gap-2"
-              >
-                <div>
-                  <div className="text-xs font-medium text-zinc-900">
-                    {lang === "bn" ? tmpl.bn : tmpl.en}
+            {ROOM_LIBRARY.map((tmpl) => {
+              const style = ROOM_STYLES[tmpl.type];
+              return (
+                <button
+                  key={tmpl.type}
+                  type="button"
+                  onClick={() => {
+                    const count = (floor?.rooms.length || 0) % 5;
+                    addRoom({
+                      type: tmpl.type,
+                      name: lang === "bn" ? tmpl.bn : tmpl.en,
+                      x: 2 + count * 2,
+                      y: 2 + count * 2,
+                      width: Math.min(tmpl.defaultWidth, plotW),
+                      length: Math.min(tmpl.defaultLength, plotL),
+                      rotation: 0,
+                    });
+                    onItemAdded?.();
+                  }}
+                  className="min-h-11 w-full rounded-xl border border-zinc-200 bg-white hover:border-[#14532d] hover:shadow-xs px-2.5 py-2 text-left transition-all cursor-pointer flex items-center gap-2.5"
+                >
+                  <span
+                    className="w-7 h-7 rounded-lg border shrink-0"
+                    style={{
+                      backgroundColor: style.fill,
+                      borderColor: style.accent,
+                    }}
+                  />
+                  <div className="flex-1 min-w-0">
+                    <div className="text-xs font-medium text-zinc-900 truncate">
+                      {lang === "bn" ? tmpl.bn : tmpl.en}
+                    </div>
+                    <div className="text-[11px] text-zinc-500 truncate">
+                      {lang === "bn" ? tmpl.en : tmpl.bn}
+                    </div>
                   </div>
-                  <div className="text-[11px] text-zinc-500">
-                    {lang === "bn" ? tmpl.en : tmpl.bn}
-                  </div>
-                </div>
-                <span className="text-[11px] font-mono text-zinc-500 shrink-0">
-                  {tmpl.defaultWidth}&apos;×{tmpl.defaultLength}&apos;
-                </span>
-              </button>
-            ))}
+                  <span className="text-[11px] font-mono text-zinc-500 shrink-0">
+                    {tmpl.defaultWidth}&apos;×{tmpl.defaultLength}&apos;
+                  </span>
+                </button>
+              );
+            })}
           </div>
         )}
 
@@ -143,13 +155,18 @@ export function LeftPanel({ onItemAdded }: { onItemAdded?: () => void }) {
                 key={s.type}
                 type="button"
                 onClick={() => handleAddStair(s.type)}
-                className="min-h-12 w-full rounded-xl border border-zinc-200 hover:border-zinc-900 hover:bg-zinc-50 px-3.5 py-2.5 text-left transition-colors cursor-pointer"
+                className="min-h-12 w-full rounded-xl border border-zinc-200 bg-white hover:border-[#14532d] hover:shadow-xs px-3.5 py-2.5 text-left transition-all cursor-pointer flex items-center gap-3"
               >
-                <div className="text-xs font-medium text-zinc-900">
-                  {lang === "bn" ? s.bn : s.en}
-                </div>
-                <div className="text-[11px] text-zinc-500">
-                  {lang === "bn" ? s.en : s.bn} • 6.5&quot; riser / 10&quot; tread
+                <span className="w-7 h-7 rounded-lg border border-zinc-300 bg-zinc-100 flex items-center justify-center text-xs font-mono text-zinc-700 shrink-0">
+                  🪜
+                </span>
+                <div>
+                  <div className="text-xs font-medium text-zinc-900">
+                    {lang === "bn" ? s.bn : s.en}
+                  </div>
+                  <div className="text-[11px] text-zinc-500">
+                    {lang === "bn" ? s.en : s.bn} • 6.5&quot; / 10&quot;
+                  </div>
                 </div>
               </button>
             ))}
@@ -175,13 +192,34 @@ export function LeftPanel({ onItemAdded }: { onItemAdded?: () => void }) {
                   });
                   onItemAdded?.();
                 }}
-                className="min-h-11 w-full rounded-xl border border-zinc-200 hover:border-zinc-900 hover:bg-zinc-50 px-3 py-2 text-left transition-colors cursor-pointer flex items-center justify-between gap-2"
+                className="min-h-11 w-full rounded-xl border border-zinc-200 bg-white hover:border-[#14532d] hover:shadow-xs px-2.5 py-2 text-left transition-all cursor-pointer flex items-center gap-2.5"
               >
-                <div>
-                  <div className="text-xs font-medium text-zinc-900">
+                <span className="w-8 h-8 rounded-lg border border-zinc-200 bg-zinc-50 flex items-center justify-center p-1 shrink-0">
+                  <svg
+                    viewBox={`-1 -1 ${item.defaultWidth + 2} ${item.defaultLength + 2}`}
+                    className="w-full h-full"
+                  >
+                    <Svg2DFurniture
+                      item={{
+                        id: "preview",
+                        type: item.type,
+                        label: item.en,
+                        x: 0,
+                        y: 0,
+                        width: item.defaultWidth,
+                        length: item.defaultLength,
+                        height: item.defaultHeight,
+                        rotation: 0,
+                      }}
+                      colored
+                    />
+                  </svg>
+                </span>
+                <div className="flex-1 min-w-0">
+                  <div className="text-xs font-medium text-zinc-900 truncate">
                     {lang === "bn" ? item.bn : item.en}
                   </div>
-                  <div className="text-[11px] text-zinc-500">
+                  <div className="text-[11px] text-zinc-500 truncate">
                     {lang === "bn" ? item.en : item.bn}
                   </div>
                 </div>
@@ -204,7 +242,7 @@ export function LeftPanel({ onItemAdded }: { onItemAdded?: () => void }) {
                 <button
                   type="button"
                   onClick={() => handleAddOpening("door")}
-                  className="min-h-11 w-full rounded-xl border border-zinc-200 hover:border-zinc-900 hover:bg-zinc-50 px-3.5 py-2.5 text-left cursor-pointer"
+                  className="min-h-11 w-full rounded-xl border border-zinc-200 bg-white hover:border-[#14532d] px-3.5 py-2.5 text-left cursor-pointer"
                 >
                   <div className="text-xs font-medium text-zinc-900">
                     + {lang === "bn" ? "দরজা যোগ করুন" : "Add Door (3' × 7')"}
@@ -216,7 +254,7 @@ export function LeftPanel({ onItemAdded }: { onItemAdded?: () => void }) {
                 <button
                   type="button"
                   onClick={() => handleAddOpening("window")}
-                  className="min-h-11 w-full rounded-xl border border-zinc-200 hover:border-zinc-900 hover:bg-zinc-50 px-3.5 py-2.5 text-left cursor-pointer"
+                  className="min-h-11 w-full rounded-xl border border-zinc-200 bg-white hover:border-[#14532d] px-3.5 py-2.5 text-left cursor-pointer"
                 >
                   <div className="text-xs font-medium text-zinc-900">
                     + {lang === "bn" ? "জানালা যোগ করুন" : "Add Window (4' × 4')"}

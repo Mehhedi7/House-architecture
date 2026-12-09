@@ -41,6 +41,9 @@ export function EditorClient({
     data,
     activeFloorIndex,
     viewMode,
+    render2DMode,
+    render3DMode,
+    showRoof3D,
     showAllFloors3D,
     explodedGapFt,
     gridSnapFt,
@@ -50,6 +53,9 @@ export function EditorClient({
     future,
     initDesign,
     setViewMode,
+    setRender2DMode,
+    setRender3DMode,
+    setShowRoof3D,
     setActiveFloor,
     setShowAllFloors3D,
     setExplodedGapFt,
@@ -285,7 +291,7 @@ export function EditorClient({
       </header>
 
       {/* Floor Tabs & Mode Controls */}
-      <div className="h-11 border-b border-zinc-200 px-3 flex items-center justify-between gap-3 bg-zinc-50/60 overflow-x-auto shrink-0">
+      <div className="h-11 border-b border-zinc-200 px-3 flex items-center justify-between gap-3 bg-[#f8f8f6] overflow-x-auto shrink-0">
         <div className="flex items-center gap-1 shrink-0">
           {data.floors.map((f) => (
             <button
@@ -304,25 +310,88 @@ export function EditorClient({
         </div>
 
         {viewMode === "2d" ? (
-          <div className="flex items-center gap-1.5 text-xs shrink-0">
-            <span className="text-zinc-500">{t.snapGrid}:</span>
-            {([0.5, 1] as const).map((s) => (
+          <div className="flex items-center gap-2.5 text-xs shrink-0">
+            <div className="flex rounded-lg bg-zinc-200/70 p-0.5">
               <button
-                key={s}
                 type="button"
-                onClick={() => setGridSnapFt(s)}
-                className={`px-2 py-0.5 rounded-md border text-xs cursor-pointer ${
-                  gridSnapFt === s
-                    ? "border-zinc-900 bg-zinc-900 text-white"
-                    : "border-zinc-200 bg-white text-zinc-700"
+                onClick={() => setRender2DMode("colored")}
+                className={`px-2 py-0.5 rounded-md text-xs font-medium cursor-pointer ${
+                  render2DMode === "colored"
+                    ? "bg-white text-zinc-900 shadow-xs"
+                    : "text-zinc-600"
                 }`}
               >
-                {s === 0.5 ? '6"' : "1'"}
+                Colored
               </button>
-            ))}
+              <button
+                type="button"
+                onClick={() => setRender2DMode("line")}
+                className={`px-2 py-0.5 rounded-md text-xs font-medium cursor-pointer ${
+                  render2DMode === "line"
+                    ? "bg-white text-zinc-900 shadow-xs"
+                    : "text-zinc-600"
+                }`}
+              >
+                Line only
+              </button>
+            </div>
+            <div className="flex items-center gap-1">
+              <span className="text-zinc-500 hidden sm:inline">{t.snapGrid}:</span>
+              {([0.5, 1] as const).map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => setGridSnapFt(s)}
+                  className={`px-2 py-0.5 rounded-md border text-xs cursor-pointer ${
+                    gridSnapFt === s
+                      ? "border-zinc-900 bg-zinc-900 text-white"
+                      : "border-zinc-200 bg-white text-zinc-700"
+                  }`}
+                >
+                  {s === 0.5 ? '6"' : "1'"}
+                </button>
+              ))}
+            </div>
           </div>
         ) : (
-          <div className="flex items-center gap-3 text-xs shrink-0">
+          <div className="flex items-center gap-2.5 text-xs shrink-0">
+            <div className="flex rounded-lg bg-zinc-200/70 p-0.5">
+              {(
+                [
+                  { id: "realistic", label: "Realistic" },
+                  { id: "wireframe", label: "Wireframe" },
+                  { id: "both", label: "Both" },
+                ] as const
+              ).map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setRender3DMode(m.id)}
+                  className={`px-2 py-0.5 rounded-md text-xs font-medium cursor-pointer ${
+                    render3DMode === m.id
+                      ? "bg-white text-zinc-900 shadow-xs"
+                      : "text-zinc-600"
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+
+            {render3DMode !== "wireframe" && (
+              <button
+                type="button"
+                onClick={() => setShowRoof3D(!showRoof3D)}
+                className={`px-2.5 py-1 rounded-lg border text-xs cursor-pointer whitespace-nowrap ${
+                  showRoof3D
+                    ? "border-[#14532d] bg-[#14532d] text-white"
+                    : "border-zinc-300 bg-white text-zinc-800"
+                }`}
+              >
+                Show roof
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => setShowAllFloors3D(!showAllFloors3D)}

@@ -1,5 +1,27 @@
 import { FurnitureType, Language, RoomType } from "./types";
 
+export interface RoomStyle {
+  fill: string;
+  accent: string;
+  pattern: "wood" | "beige_tile" | "gray_tile" | "blue_tile" | "prayer" | "stone" | "stair" | "concrete";
+}
+
+export const ROOM_STYLES: Record<RoomType, RoomStyle> = {
+  bedroom: { fill: "#ead6b8", accent: "#c7a97e", pattern: "wood" },
+  master_bedroom: { fill: "#e3caa5", accent: "#b89566", pattern: "wood" },
+  drawing: { fill: "#f5efe6", accent: "#dfd3c3", pattern: "beige_tile" },
+  dining: { fill: "#f5efe6", accent: "#dfd3c3", pattern: "beige_tile" },
+  corridor: { fill: "#f2ece1", accent: "#d8cec0", pattern: "beige_tile" },
+  kitchen: { fill: "#e5e7eb", accent: "#cbd5e1", pattern: "gray_tile" },
+  bathroom: { fill: "#dbeafe", accent: "#93c5fd", pattern: "blue_tile" },
+  prayer: { fill: "#dcfce7", accent: "#86efac", pattern: "prayer" },
+  veranda: { fill: "#e7e5e4", accent: "#c7c2be", pattern: "stone" },
+  staircase: { fill: "#e4e4e7", accent: "#a1a1aa", pattern: "stair" },
+  store: { fill: "#d4d4d8", accent: "#a1a1aa", pattern: "concrete" },
+  garage: { fill: "#d4d4d8", accent: "#a1a1aa", pattern: "concrete" },
+  lift: { fill: "#d4d4d8", accent: "#a1a1aa", pattern: "concrete" },
+};
+
 export interface RoomTemplate {
   type: RoomType;
   en: string;

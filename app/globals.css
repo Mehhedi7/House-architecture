@@ -7,6 +7,9 @@
   --accent-hover: #166534;
   --border: #e4e4e7;
   --line: #09090b;
+  --gp-panel: #f8f8f6;
+  --gp-outer: #f3f3f0;
+  --gp-wall: #27272a;
 }
 
 @theme inline {
@@ -25,7 +28,6 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Architectural subtle grid background utility */
 .arch-grid-bg {
   background-image:
     linear-gradient(to right, rgba(9, 9, 11, 0.05) 1px, transparent 1px),

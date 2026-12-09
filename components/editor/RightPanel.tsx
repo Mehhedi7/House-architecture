@@ -4,7 +4,12 @@ import { useState } from "react";
 import { usePlannerStore } from "@/store/usePlannerStore";
 import { computeFloorAreaSqFt, computeStairMetrics } from "@/lib/geometry";
 import { feetInchesToFeet, formatFeetInches, round2 } from "@/lib/units";
-import { getFloorLabel, UI_TEXT } from "@/lib/constants";
+import {
+  getFloorLabel,
+  ROOM_LIBRARY,
+  ROOM_STYLES,
+  UI_TEXT,
+} from "@/lib/constants";
 import { CardinalDirection, StairType } from "@/lib/types";
 
 function FeetInchInputs({
@@ -109,14 +114,14 @@ export function RightPanel() {
       : null;
 
   return (
-    <div className="flex flex-col h-full bg-white">
-      <div className="grid grid-cols-2 border-b border-zinc-200 p-1 gap-1 shrink-0">
+    <div className="flex flex-col h-full bg-[#f8f8f6]">
+      <div className="grid grid-cols-2 border-b border-zinc-200 p-1 gap-1 shrink-0 bg-white">
         <button
           type="button"
           onClick={() => setTab("props")}
           className={`py-2 text-xs font-medium rounded-lg cursor-pointer ${
             tab === "props"
-              ? "bg-zinc-900 text-white"
+              ? "bg-[#14532d] text-white"
               : "text-zinc-600 hover:bg-zinc-100"
           }`}
         >
@@ -415,6 +420,32 @@ export function RightPanel() {
                   ))}
                 </div>
               )}
+            </div>
+
+            {/* Room Color Legend */}
+            <div className="rounded-xl border border-zinc-200 bg-white p-2.5 space-y-1.5">
+              <div className="text-[11px] font-semibold text-zinc-700">
+                {lang === "bn" ? "ঘরের রঙের তালিকা" : "Room Color Legend"}
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                {ROOM_LIBRARY.slice(0, 10).map((r) => {
+                  const st = ROOM_STYLES[r.type];
+                  return (
+                    <div key={r.type} className="flex items-center gap-1.5 min-w-0">
+                      <span
+                        className="w-3 h-3 rounded-xs border shrink-0"
+                        style={{
+                          backgroundColor: st.fill,
+                          borderColor: st.accent,
+                        }}
+                      />
+                      <span className="text-[10px] text-zinc-600 truncate">
+                        {lang === "bn" ? r.bn : r.en}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
 
             <p className="text-[11px] text-zinc-400 leading-relaxed pt-2 border-t border-zinc-100">

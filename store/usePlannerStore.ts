@@ -19,12 +19,18 @@ export type SelectedItem =
   | { kind: "opening"; id: string }
   | null;
 
+export type Render2DMode = "colored" | "line";
+export type Render3DMode = "realistic" | "wireframe" | "both";
+
 interface PlannerState {
   design: DesignRecord | null;
   data: DesignData;
   activeFloorIndex: number;
   selected: SelectedItem;
   viewMode: "2d" | "3d";
+  render2DMode: Render2DMode;
+  render3DMode: Render3DMode;
+  showRoof3D: boolean;
   showAllFloors3D: boolean;
   explodedGapFt: number;
   gridSnapFt: 0.5 | 1; // 6 inch = 0.5 ft, 1 ft = 1
@@ -36,6 +42,9 @@ interface PlannerState {
 
   initDesign: (record: DesignRecord) => void;
   setViewMode: (mode: "2d" | "3d") => void;
+  setRender2DMode: (mode: Render2DMode) => void;
+  setRender3DMode: (mode: Render3DMode) => void;
+  setShowRoof3D: (show: boolean) => void;
   setActiveFloor: (index: number) => void;
   setShowAllFloors3D: (show: boolean) => void;
   setExplodedGapFt: (gap: number) => void;
@@ -124,6 +133,9 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
   activeFloorIndex: 0,
   selected: null,
   viewMode: "2d",
+  render2DMode: "colored",
+  render3DMode: "realistic",
+  showRoof3D: false,
   showAllFloors3D: true,
   explodedGapFt: 0,
   gridSnapFt: 0.5,
@@ -132,18 +144,42 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
   past: [],
   future: [],
 
-  initDesign: (record) =>
+  initDesign: (record) => {
+    let saved2D: Render2DMode = "colored";
+    let saved3D: Render3DMode = "realistic";
+    if (typeof window !== "undefined") {
+      const m2 = window.localStorage.getItem("gp_2d_mode");
+      if (m2 === "colored" || m2 === "line") saved2D = m2;
+      const m3 = window.localStorage.getItem("gp_3d_mode");
+      if (m3 === "realistic" || m3 === "wireframe" || m3 === "both") saved3D = m3;
+    }
     set({
       design: record,
       data: ensureFloors(record),
       activeFloorIndex: 0,
       selected: null,
+      render2DMode: saved2D,
+      render3DMode: saved3D,
       past: [],
       future: [],
       saveStatus: "saved",
-    }),
+    });
+  },
 
   setViewMode: (viewMode) => set({ viewMode }),
+  setRender2DMode: (render2DMode) => {
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem("gp_2d_mode", render2DMode);
+    }
+    set({ render2DMode });
+  },
+  setRender3DMode: (render3DMode) => {
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem("gp_3d_mode", render3DMode);
+    }
+    set({ render3DMode });
+  },
+  setShowRoof3D: (showRoof3D) => set({ showRoof3D }),
   setActiveFloor: (activeFloorIndex) =>
     set({ activeFloorIndex, selected: null }),
   setShowAllFloors3D: (showAllFloors3D) => set({ showAllFloors3D }),
@@ -167,9 +203,20 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
     const s = get();
     if (!s.design) return;
     const id = uid("rm");
+    const activeFloor = s.data.floors.find((f) => f.floorIndex === s.activeFloorIndex);
+    const sameTypeCount = activeFloor
+      ? activeFloor.rooms.filter((r) => r.type === roomInput.type).length
+      : 0;
+    const baseName = roomInput.name.replace(/\s+\d+$/, "").trim();
+    const numberedName =
+      sameTypeCount > 0
+        ? `${baseName} ${sameTypeCount + 1}`
+        : baseName;
+
     const newRoom = clampRoomToPlot(
       {
         ...roomInput,
+        name: numberedName,
         id,
         x: snapValue(roomInput.x, s.gridSnapFt),
         y: snapValue(roomInput.y, s.gridSnapFt),
