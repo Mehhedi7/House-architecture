@@ -1,0 +1,428 @@
+"use client";
+
+import { useState } from "react";
+import { usePlannerStore } from "@/store/usePlannerStore";
+import { computeFloorAreaSqFt, computeStairMetrics } from "@/lib/geometry";
+import { feetInchesToFeet, formatFeetInches, round2 } from "@/lib/units";
+import { getFloorLabel, UI_TEXT } from "@/lib/constants";
+import { CardinalDirection, StairType } from "@/lib/types";
+
+function FeetInchInputs({
+  label,
+  valueFt,
+  onChange,
+}: {
+  label: string;
+  valueFt: number;
+  onChange: (nextFt: number) => void;
+}) {
+  const totalIn = Math.round(valueFt * 12);
+  const ft = Math.floor(totalIn / 12);
+  const inch = totalIn % 12;
+
+  return (
+    <div className="space-y-1">
+      <label className="block text-[11px] font-medium text-zinc-600">
+        {label}
+      </label>
+      <div className="grid grid-cols-2 gap-1.5">
+        <div className="flex items-center rounded-lg border border-zinc-300 px-2">
+          <input
+            type="number"
+            min={1}
+            max={200}
+            value={ft}
+            onChange={(e) =>
+              onChange(feetInchesToFeet(Number(e.target.value) || 0, inch))
+            }
+            className="w-full py-1.5 text-xs focus:outline-none"
+          />
+          <span className="text-[10px] text-zinc-400">ft</span>
+        </div>
+        <div className="flex items-center rounded-lg border border-zinc-300 px-2">
+          <input
+            type="number"
+            min={0}
+            max={11}
+            value={inch}
+            onChange={(e) =>
+              onChange(
+                feetInchesToFeet(
+                  ft,
+                  Math.max(0, Math.min(11, Number(e.target.value) || 0))
+                )
+              )
+            }
+            className="w-full py-1.5 text-xs focus:outline-none"
+          />
+          <span className="text-[10px] text-zinc-400">in</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function RightPanel() {
+  const {
+    design,
+    data,
+    activeFloorIndex,
+    selected,
+    lang,
+    updateRoom,
+    updateStair,
+    updateFurniture,
+    updateOpening,
+    rotateSelected,
+    deleteSelected,
+  } = usePlannerStore();
+
+  const [tab, setTab] = useState<"props" | "summary">("props");
+  if (!design) return null;
+
+  const t = UI_TEXT[lang];
+  const floor = data.floors[activeFloorIndex];
+  const plotArea = round2(Number(design.plot_width) * Number(design.plot_length));
+  const activeBuiltArea = floor ? round2(computeFloorAreaSqFt(floor)) : 0;
+  const totalBuiltArea = round2(
+    data.floors.reduce((sum, f) => sum + computeFloorAreaSqFt(f), 0)
+  );
+  const groundArea = data.floors[0] ? computeFloorAreaSqFt(data.floors[0]) : 0;
+  const groundCoverage =
+    plotArea > 0 ? Math.min(100, round2((groundArea / plotArea) * 100)) : 0;
+
+  const selectedRoom =
+    selected?.kind === "room"
+      ? floor?.rooms.find((r) => r.id === selected.id)
+      : null;
+  const selectedStair =
+    selected?.kind === "stair"
+      ? floor?.stairs.find((s) => s.id === selected.id)
+      : null;
+  const selectedFurniture =
+    selected?.kind === "furniture"
+      ? floor?.furniture.find((f) => f.id === selected.id)
+      : null;
+  const selectedOpening =
+    selected?.kind === "opening"
+      ? floor?.openings.find((o) => o.id === selected.id)
+      : null;
+
+  return (
+    <div className="flex flex-col h-full bg-white">
+      <div className="grid grid-cols-2 border-b border-zinc-200 p-1 gap-1 shrink-0">
+        <button
+          type="button"
+          onClick={() => setTab("props")}
+          className={`py-2 text-xs font-medium rounded-lg cursor-pointer ${
+            tab === "props"
+              ? "bg-zinc-900 text-white"
+              : "text-zinc-600 hover:bg-zinc-100"
+          }`}
+        >
+          {t.properties}
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab("summary")}
+          className={`py-2 text-xs font-medium rounded-lg cursor-pointer ${
+            tab === "summary"
+              ? "bg-zinc-900 text-white"
+              : "text-zinc-600 hover:bg-zinc-100"
+          }`}
+        >
+          {t.summary}
+        </button>
+      </div>
+
+      <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
+        {tab === "props" ? (
+          <>
+            {!selected && (
+              <p className="text-xs text-zinc-500 leading-relaxed">
+                {t.selectHint}
+              </p>
+            )}
+
+            {selectedRoom && (
+              <div className="space-y-3">
+                <div className="space-y-1">
+                  <label className="block text-[11px] font-medium text-zinc-600">
+                    Room Name
+                  </label>
+                  <input
+                    type="text"
+                    value={selectedRoom.name}
+                    onChange={(e) =>
+                      updateRoom(selectedRoom.id, { name: e.target.value })
+                    }
+                    className="w-full rounded-lg border border-zinc-300 px-2.5 py-1.5 text-xs"
+                  />
+                </div>
+                <FeetInchInputs
+                  label="Width (X)"
+                  valueFt={selectedRoom.width}
+                  onChange={(w) => updateRoom(selectedRoom.id, { width: w }, true)}
+                />
+                <FeetInchInputs
+                  label="Length (Y)"
+                  valueFt={selectedRoom.length}
+                  onChange={(l) => updateRoom(selectedRoom.id, { length: l }, true)}
+                />
+                <div className="text-xs text-zinc-600 bg-zinc-50 rounded-lg p-2 font-mono">
+                  Area: {round2(selectedRoom.width * selectedRoom.length)} sq ft •{" "}
+                  {getFloorLabel(activeFloorIndex, lang)}
+                </div>
+              </div>
+            )}
+
+            {selectedStair && (
+              <div className="space-y-3">
+                <div className="space-y-1">
+                  <label className="block text-[11px] font-medium text-zinc-600">
+                    Stair Type
+                  </label>
+                  <select
+                    value={selectedStair.type}
+                    onChange={(e) =>
+                      updateStair(
+                        selectedStair.id,
+                        { type: e.target.value as StairType },
+                        true
+                      )
+                    }
+                    className="w-full rounded-lg border border-zinc-300 px-2.5 py-1.5 text-xs bg-white"
+                  >
+                    <option value="straight">Straight</option>
+                    <option value="l_shape">L-Shape</option>
+                    <option value="u_shape">U-Shape</option>
+                  </select>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-[11px] text-zinc-600 mb-1">
+                      Riser (in)
+                    </label>
+                    <input
+                      type="number"
+                      step={0.25}
+                      min={5}
+                      max={8.5}
+                      value={selectedStair.riserHeightIn}
+                      onChange={(e) =>
+                        updateStair(
+                          selectedStair.id,
+                          { riserHeightIn: Number(e.target.value) || 6.5 },
+                          true
+                        )
+                      }
+                      className="w-full rounded-lg border border-zinc-300 px-2 py-1.5 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-zinc-600 mb-1">
+                      Tread (in)
+                    </label>
+                    <input
+                      type="number"
+                      step={0.5}
+                      min={8}
+                      max={14}
+                      value={selectedStair.treadDepthIn}
+                      onChange={(e) =>
+                        updateStair(
+                          selectedStair.id,
+                          { treadDepthIn: Number(e.target.value) || 10 },
+                          true
+                        )
+                      }
+                      className="w-full rounded-lg border border-zinc-300 px-2 py-1.5 text-xs"
+                    />
+                  </div>
+                </div>
+
+                <FeetInchInputs
+                  label="Flight Width"
+                  valueFt={selectedStair.width}
+                  onChange={(w) =>
+                    updateStair(selectedStair.id, { width: Math.max(2.5, w) }, true)
+                  }
+                />
+
+                {(() => {
+                  const m = computeStairMetrics(
+                    selectedStair,
+                    Number(design.floor_height) || 10
+                  );
+                  return (
+                    <div className="rounded-lg bg-zinc-50 p-2.5 text-xs font-mono text-zinc-700 space-y-0.5">
+                      <div>Steps (Risers): {m.numRisers}</div>
+                      <div>Treads: {m.numTreads}</div>
+                      <div>Floor Height: {design.floor_height}&apos;</div>
+                    </div>
+                  );
+                })()}
+              </div>
+            )}
+
+            {selectedFurniture && (
+              <div className="space-y-3">
+                <div className="space-y-1">
+                  <label className="block text-[11px] font-medium text-zinc-600">
+                    Label
+                  </label>
+                  <input
+                    type="text"
+                    value={selectedFurniture.label}
+                    onChange={(e) =>
+                      updateFurniture(selectedFurniture.id, {
+                        label: e.target.value,
+                      })
+                    }
+                    className="w-full rounded-lg border border-zinc-300 px-2.5 py-1.5 text-xs"
+                  />
+                </div>
+                <FeetInchInputs
+                  label="Width"
+                  valueFt={selectedFurniture.width}
+                  onChange={(w) =>
+                    updateFurniture(selectedFurniture.id, { width: w }, true)
+                  }
+                />
+                <FeetInchInputs
+                  label="Length"
+                  valueFt={selectedFurniture.length}
+                  onChange={(l) =>
+                    updateFurniture(selectedFurniture.id, { length: l }, true)
+                  }
+                />
+              </div>
+            )}
+
+            {selectedOpening && (
+              <div className="space-y-3">
+                <div className="space-y-1">
+                  <label className="block text-[11px] font-medium text-zinc-600">
+                    Wall
+                  </label>
+                  <select
+                    value={selectedOpening.wall}
+                    onChange={(e) =>
+                      updateOpening(
+                        selectedOpening.id,
+                        { wall: e.target.value as CardinalDirection },
+                        true
+                      )
+                    }
+                    className="w-full rounded-lg border border-zinc-300 px-2.5 py-1.5 text-xs bg-white"
+                  >
+                    <option value="north">North (Top)</option>
+                    <option value="south">South (Bottom)</option>
+                    <option value="west">West (Left)</option>
+                    <option value="east">East (Right)</option>
+                  </select>
+                </div>
+                <FeetInchInputs
+                  label="Offset along wall"
+                  valueFt={selectedOpening.offsetFt}
+                  onChange={(offsetFt) =>
+                    updateOpening(selectedOpening.id, { offsetFt }, true)
+                  }
+                />
+                <FeetInchInputs
+                  label="Opening Width"
+                  valueFt={selectedOpening.widthFt}
+                  onChange={(widthFt) =>
+                    updateOpening(selectedOpening.id, { widthFt }, true)
+                  }
+                />
+              </div>
+            )}
+
+            {selected && (
+              <div className="flex gap-2 pt-2 border-t border-zinc-200">
+                {selected.kind !== "opening" && (
+                  <button
+                    type="button"
+                    onClick={rotateSelected}
+                    className="flex-1 min-h-9 rounded-xl border border-zinc-300 hover:bg-zinc-50 text-xs font-medium text-zinc-800 cursor-pointer"
+                  >
+                    {t.rotate}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={deleteSelected}
+                  className="flex-1 min-h-9 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-xs font-medium text-red-700 cursor-pointer"
+                >
+                  {t.deleteItem}
+                </button>
+              </div>
+            )}
+          </>
+        ) : (
+          <div className="space-y-3 text-xs">
+            <div className="rounded-xl border border-zinc-200 p-3 space-y-1.5">
+              <div className="flex justify-between">
+                <span className="text-zinc-500">{t.plotArea}</span>
+                <span className="font-mono font-medium">{plotArea} sq ft</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-zinc-500">{t.floorBuiltArea}</span>
+                <span className="font-mono font-medium">
+                  {activeBuiltArea} sq ft
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-zinc-500">{t.totalBuiltArea}</span>
+                <span className="font-mono font-medium">
+                  {totalBuiltArea} sq ft
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-zinc-500">{t.groundCoverage}</span>
+                <span className="font-mono font-medium">{groundCoverage}%</span>
+              </div>
+            </div>
+
+            {design.future_foundation && (
+              <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-2.5 text-[11px] text-zinc-700">
+                Foundation planned for extra future floors (shown as ghost
+                outline in 3D).
+              </div>
+            )}
+
+            <div className="space-y-1">
+              <div className="font-medium text-zinc-800">
+                {getFloorLabel(activeFloorIndex, lang)} — {t.rooms}
+              </div>
+              {floor?.rooms.length === 0 ? (
+                <div className="text-zinc-400 text-[11px]">No rooms yet.</div>
+              ) : (
+                <div className="divide-y divide-zinc-100 border border-zinc-200 rounded-xl overflow-hidden">
+                  {floor?.rooms.map((r) => (
+                    <div
+                      key={r.id}
+                      className="px-2.5 py-1.5 flex items-center justify-between gap-2 bg-white"
+                    >
+                      <span className="truncate text-zinc-800">{r.name}</span>
+                      <span className="font-mono text-[11px] text-zinc-500 shrink-0">
+                        {formatFeetInches(r.width)}×{formatFeetInches(r.length)} (
+                        {Math.round(r.width * r.length)})
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <p className="text-[11px] text-zinc-400 leading-relaxed pt-2 border-t border-zinc-100">
+              {t.disclaimer}
+            </p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

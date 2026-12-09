@@ -1,0 +1,22 @@
+name: Supabase Keepalive
+
+on:
+  schedule:
+    # Every 2 days at 06:00 UTC
+    - cron: "0 6 */2 * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping keepalive endpoint
+        run: |
+          if [ -z "${{ secrets.APP_URL }}" ] || [ -z "${{ secrets.KEEPALIVE_SECRET }}" ]; then
+            echo "APP_URL or KEEPALIVE_SECRET secret is not set. Skipping."
+            exit 0
+          fi
+          curl --fail --silent --show-error \
+            -H "Authorization: Bearer ${{ secrets.KEEPALIVE_SECRET }}" \
+            "${{ secrets.APP_URL }}/api/keepalive"
+          echo ""

@@ -1,0 +1,512 @@
+"use client";
+
+import { useEffect, useState, useCallback } from "react";
+import Link from "next/link";
+import dynamic from "next/dynamic";
+import { createClient } from "@/lib/supabase/client";
+import { withSupabaseRetry } from "@/lib/supabase/retry";
+import { DesignRecord } from "@/lib/types";
+import { usePlannerStore } from "@/store/usePlannerStore";
+import { getFloorLabel, UI_TEXT } from "@/lib/constants";
+import {
+  exportJsonDesign,
+  exportPdfPlans,
+  exportPng3D,
+} from "@/lib/exportUtils";
+import { PlanCanvas2D } from "./PlanCanvas2D";
+import { LeftPanel } from "./LeftPanel";
+import { RightPanel } from "./RightPanel";
+
+const Wireframe3D = dynamic(
+  () => import("./Wireframe3D").then((m) => m.Wireframe3D),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="w-full h-full flex items-center justify-center bg-white text-xs text-zinc-500">
+        Loading 3D Wireframe...
+      </div>
+    ),
+  }
+);
+
+export function EditorClient({
+  initialDesign,
+  readOnly = false,
+}: {
+  initialDesign: DesignRecord;
+  readOnly?: boolean;
+}) {
+  const {
+    design,
+    data,
+    activeFloorIndex,
+    viewMode,
+    showAllFloors3D,
+    explodedGapFt,
+    gridSnapFt,
+    lang,
+    saveStatus,
+    past,
+    future,
+    initDesign,
+    setViewMode,
+    setActiveFloor,
+    setShowAllFloors3D,
+    setExplodedGapFt,
+    setGridSnapFt,
+    setLang,
+    setSaveStatus,
+    updateDesignMeta,
+    undo,
+    redo,
+    rotateSelected,
+    deleteSelected,
+  } = usePlannerStore();
+
+  const [mobileSheet, setMobileSheet] = useState<"none" | "left" | "right">(
+    "none"
+  );
+  const [showShareModal, setShowShareModal] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
+
+  useEffect(() => {
+    initDesign(initialDesign);
+  }, [initialDesign, initDesign]);
+
+  // Auto-save to Supabase
+  const saveToDb = useCallback(async () => {
+    if (readOnly || !design) return;
+    setSaveStatus("saving");
+    const supabase = createClient();
+    try {
+      await withSupabaseRetry(async () => {
+        const { error } = await supabase
+          .from("gp_designs")
+          .update({ data })
+          .eq("id", design.id);
+        if (error) throw error;
+      });
+      setSaveStatus("saved");
+    } catch {
+      setSaveStatus("error");
+    }
+  }, [design, data, readOnly, setSaveStatus]);
+
+  useEffect(() => {
+    if (readOnly || saveStatus !== "unsaved") return;
+    const timer = setTimeout(() => {
+      saveToDb();
+    }, 1200);
+    return () => clearTimeout(timer);
+  }, [saveStatus, readOnly, saveToDb]);
+
+  // Keyboard shortcuts
+  useEffect(() => {
+    if (readOnly) return;
+    function onKeyDown(e: KeyboardEvent) {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT")
+      ) {
+        return;
+      }
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        if (e.shiftKey) redo();
+        else undo();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") {
+        e.preventDefault();
+        redo();
+      } else if (e.key === "Delete" || e.key === "Backspace") {
+        e.preventDefault();
+        deleteSelected();
+      } else if (e.key.toLowerCase() === "r") {
+        e.preventDefault();
+        rotateSelected();
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [readOnly, undo, redo, deleteSelected, rotateSelected]);
+
+  if (!design) return null;
+  const t = UI_TEXT[lang];
+
+  async function handleToggleShare() {
+    if (!design) return;
+    const nextEnabled = !design.share_enabled;
+    const slug =
+      design.share_slug ||
+      `${design.id.slice(0, 8)}-${Math.random().toString(36).slice(2, 6)}`;
+    const supabase = createClient();
+    const { error } = await supabase
+      .from("gp_designs")
+      .update({ share_enabled: nextEnabled, share_slug: slug })
+      .eq("id", design.id);
+
+    if (!error) {
+      updateDesignMeta({ share_enabled: nextEnabled, share_slug: slug });
+    }
+  }
+
+  const shareUrl =
+    typeof window !== "undefined" && design.share_slug
+      ? `${window.location.origin}/share/${design.share_slug}`
+      : "";
+
+  return (
+    <div className="h-dvh w-full flex flex-col bg-white overflow-hidden">
+      {/* Top Bar */}
+      <header className="h-14 border-b border-zinc-200 px-2.5 sm:px-4 flex items-center justify-between gap-2 shrink-0">
+        <div className="flex items-center gap-2 min-w-0">
+          {!readOnly && (
+            <Link
+              href="/dashboard"
+              className="min-h-9 px-2.5 rounded-xl border border-zinc-200 hover:bg-zinc-50 flex items-center text-xs font-medium text-zinc-700 shrink-0"
+            >
+              ←
+            </Link>
+          )}
+          <div className="truncate">
+            <div className="text-sm font-semibold text-zinc-900 truncate">
+              {design.name}
+            </div>
+            {!readOnly && (
+              <div className="text-[10px] text-zinc-500">
+                {saveStatus === "saving"
+                  ? t.saving
+                  : saveStatus === "error"
+                  ? "Save failed — retrying"
+                  : t.saved}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Center 2D/3D Toggle */}
+        <div className="flex rounded-xl bg-zinc-100 p-0.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => setViewMode("2d")}
+            className={`px-3 py-1.5 text-xs font-medium rounded-lg cursor-pointer transition-all ${
+              viewMode === "2d"
+                ? "bg-white text-zinc-900 shadow-xs"
+                : "text-zinc-600"
+            }`}
+          >
+            {t.plan2d}
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode("3d")}
+            className={`px-3 py-1.5 text-xs font-medium rounded-lg cursor-pointer transition-all ${
+              viewMode === "3d"
+                ? "bg-white text-zinc-900 shadow-xs"
+                : "text-zinc-600"
+            }`}
+          >
+            {t.wireframe3d}
+          </button>
+        </div>
+
+        {/* Right Actions */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          {!readOnly && (
+            <div className="hidden sm:flex items-center gap-1">
+              <button
+                type="button"
+                onClick={undo}
+                disabled={past.length === 0}
+                className="min-h-8 px-2.5 rounded-lg border border-zinc-200 hover:bg-zinc-50 disabled:opacity-40 text-xs cursor-pointer"
+                title="Ctrl+Z"
+              >
+                ↶ {t.undo}
+              </button>
+              <button
+                type="button"
+                onClick={redo}
+                disabled={future.length === 0}
+                className="min-h-8 px-2.5 rounded-lg border border-zinc-200 hover:bg-zinc-50 disabled:opacity-40 text-xs cursor-pointer"
+                title="Ctrl+Y"
+              >
+                ↷ {t.redo}
+              </button>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setLang(lang === "en" ? "bn" : "en")}
+            className="min-h-8 px-2.5 rounded-lg border border-zinc-200 hover:bg-zinc-50 text-xs font-medium cursor-pointer"
+          >
+            {lang === "en" ? "বাংলা" : "EN"}
+          </button>
+
+          {!readOnly && (
+            <button
+              type="button"
+              onClick={() => setShowShareModal(true)}
+              className="min-h-8 px-2.5 rounded-lg border border-zinc-200 hover:bg-zinc-50 text-xs font-medium cursor-pointer"
+            >
+              {t.share}
+            </button>
+          )}
+
+          <div className="hidden md:flex items-center gap-1">
+            {viewMode === "3d" && (
+              <button
+                type="button"
+                onClick={() => exportPng3D("ghor-3d-canvas", design.name)}
+                className="min-h-8 px-2.5 rounded-lg border border-zinc-200 hover:bg-zinc-50 text-xs cursor-pointer"
+              >
+                {t.exportPng}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => exportPdfPlans(design, data)}
+              className="min-h-8 px-2.5 rounded-lg border border-zinc-200 hover:bg-zinc-50 text-xs cursor-pointer"
+            >
+              {t.exportPdf}
+            </button>
+            <button
+              type="button"
+              onClick={() => exportJsonDesign(design, data)}
+              className="min-h-8 px-2.5 rounded-lg border border-zinc-200 hover:bg-zinc-50 text-xs cursor-pointer"
+            >
+              {t.exportJson}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Floor Tabs & Mode Controls */}
+      <div className="h-11 border-b border-zinc-200 px-3 flex items-center justify-between gap-3 bg-zinc-50/60 overflow-x-auto shrink-0">
+        <div className="flex items-center gap-1 shrink-0">
+          {data.floors.map((f) => (
+            <button
+              key={f.floorIndex}
+              type="button"
+              onClick={() => setActiveFloor(f.floorIndex)}
+              className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                activeFloorIndex === f.floorIndex
+                  ? "bg-[#14532d] text-white"
+                  : "bg-white border border-zinc-200 text-zinc-700 hover:bg-zinc-100"
+              }`}
+            >
+              {getFloorLabel(f.floorIndex, lang)}
+            </button>
+          ))}
+        </div>
+
+        {viewMode === "2d" ? (
+          <div className="flex items-center gap-1.5 text-xs shrink-0">
+            <span className="text-zinc-500">{t.snapGrid}:</span>
+            {([0.5, 1] as const).map((s) => (
+              <button
+                key={s}
+                type="button"
+                onClick={() => setGridSnapFt(s)}
+                className={`px-2 py-0.5 rounded-md border text-xs cursor-pointer ${
+                  gridSnapFt === s
+                    ? "border-zinc-900 bg-zinc-900 text-white"
+                    : "border-zinc-200 bg-white text-zinc-700"
+                }`}
+              >
+                {s === 0.5 ? '6"' : "1'"}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="flex items-center gap-3 text-xs shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowAllFloors3D(!showAllFloors3D)}
+              className="px-2.5 py-1 rounded-lg border border-zinc-300 bg-white text-zinc-800 cursor-pointer whitespace-nowrap"
+            >
+              {showAllFloors3D ? t.showAllFloors : t.showOnlyThis}
+            </button>
+            <label className="flex items-center gap-1.5 whitespace-nowrap">
+              <span className="text-zinc-600">{t.explodedView}:</span>
+              <input
+                type="range"
+                min={0}
+                max={15}
+                step={0.5}
+                value={explodedGapFt}
+                onChange={(e) => setExplodedGapFt(Number(e.target.value))}
+                className="w-20 accent-[#14532d]"
+              />
+            </label>
+          </div>
+        )}
+      </div>
+
+      {/* Main Workspace */}
+      <div className="flex-1 flex min-h-0 relative">
+        {!readOnly && (
+          <aside className="hidden lg:block w-64 border-r border-zinc-200 shrink-0 min-h-0">
+            <LeftPanel />
+          </aside>
+        )}
+
+        <main className="flex-1 min-w-0 min-h-0 relative">
+          {viewMode === "2d" ? (
+            <PlanCanvas2D readOnly={readOnly} />
+          ) : (
+            <Wireframe3D />
+          )}
+        </main>
+
+        <aside className="hidden lg:block w-72 border-l border-zinc-200 shrink-0 min-h-0">
+          <RightPanel />
+        </aside>
+      </div>
+
+      {/* Mobile Bottom Controls */}
+      <div className="lg:hidden border-t border-zinc-200 bg-white p-2 flex items-center gap-2 shrink-0">
+        {!readOnly && (
+          <button
+            type="button"
+            onClick={() =>
+              setMobileSheet((s) => (s === "left" ? "none" : "left"))
+            }
+            className="flex-1 min-h-10 rounded-xl bg-[#14532d] text-white text-xs font-medium cursor-pointer"
+          >
+            + Add ({t.rooms} / {t.stairs})
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() =>
+            setMobileSheet((s) => (s === "right" ? "none" : "right"))
+          }
+          className="flex-1 min-h-10 rounded-xl border border-zinc-300 bg-white text-zinc-900 text-xs font-medium cursor-pointer"
+        >
+          {t.properties} / {t.summary}
+        </button>
+      </div>
+
+      {/* Mobile Bottom Sheet */}
+      {mobileSheet !== "none" && (
+        <div className="lg:hidden fixed inset-0 z-40 bg-black/30 flex flex-col justify-end">
+          <div
+            className="flex-1"
+            onClick={() => setMobileSheet("none")}
+          />
+          <div className="h-[68vh] bg-white rounded-t-2xl border-t border-zinc-200 flex flex-col overflow-hidden shadow-xl">
+            <div className="px-4 py-2.5 border-b border-zinc-200 flex items-center justify-between">
+              <span className="text-xs font-semibold text-zinc-900">
+                {mobileSheet === "left" ? "Add Elements" : `${t.properties} & ${t.summary}`}
+              </span>
+              <button
+                type="button"
+                onClick={() => setMobileSheet("none")}
+                className="px-2.5 py-1 rounded-lg border border-zinc-200 text-xs cursor-pointer"
+              >
+                Done
+              </button>
+            </div>
+            <div className="flex-1 min-h-0 overflow-hidden">
+              {mobileSheet === "left" ? (
+                <LeftPanel onItemAdded={() => setMobileSheet("none")} />
+              ) : (
+                <RightPanel />
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Share & Export Modal */}
+      {showShareModal && (
+        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white border border-zinc-200 p-5 space-y-4 shadow-xl">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-semibold text-zinc-900">
+                Share &amp; Export
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowShareModal(false)}
+                className="w-8 h-8 rounded-lg border border-zinc-200 text-xs cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <label className="flex items-center justify-between rounded-xl border border-zinc-200 p-3 cursor-pointer">
+              <div>
+                <div className="text-sm font-medium text-zinc-900">
+                  Public Read-only Link
+                </div>
+                <div className="text-xs text-zinc-500">
+                  Anyone with the link can view 2D &amp; 3D
+                </div>
+              </div>
+              <input
+                type="checkbox"
+                checked={design.share_enabled}
+                onChange={handleToggleShare}
+                className="h-4 w-4 accent-[#14532d]"
+              />
+            </label>
+
+            {design.share_enabled && shareUrl && (
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  readOnly
+                  value={shareUrl}
+                  className="flex-1 rounded-xl border border-zinc-300 px-3 py-2 text-xs bg-zinc-50"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard.writeText(shareUrl);
+                    setCopiedLink(true);
+                    setTimeout(() => setCopiedLink(false), 1500);
+                  }}
+                  className="rounded-xl bg-[#14532d] text-white px-3.5 py-2 text-xs font-medium cursor-pointer"
+                >
+                  {copiedLink ? "Copied" : "Copy"}
+                </button>
+              </div>
+            )}
+
+            <div className="grid grid-cols-3 gap-2 pt-2 border-t border-zinc-100">
+              <button
+                type="button"
+                onClick={() => {
+                  if (viewMode !== "3d") setViewMode("3d");
+                  setTimeout(() => exportPng3D("ghor-3d-canvas", design.name), 300);
+                }}
+                className="min-h-10 rounded-xl border border-zinc-300 hover:bg-zinc-50 text-xs font-medium cursor-pointer"
+              >
+                {t.exportPng}
+              </button>
+              <button
+                type="button"
+                onClick={() => exportPdfPlans(design, data)}
+                className="min-h-10 rounded-xl border border-zinc-300 hover:bg-zinc-50 text-xs font-medium cursor-pointer"
+              >
+                {t.exportPdf}
+              </button>
+              <button
+                type="button"
+                onClick={() => exportJsonDesign(design, data)}
+                className="min-h-10 rounded-xl border border-zinc-300 hover:bg-zinc-50 text-xs font-medium cursor-pointer"
+              >
+                {t.exportJson}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
