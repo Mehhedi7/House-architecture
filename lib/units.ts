@@ -15,8 +15,12 @@ export function formatFeetInches(feet: number): string {
   return `${ft}' ${inch}"`;
 }
 
-export function feetInchesToFeet(feet: number, inches: number): number {
-  return Math.max(0.5, feet + inches / 12);
+export function feetInchesToFeet(
+  feet: number,
+  inches: number,
+  minFeet = 0.5
+): number {
+  return Math.max(minFeet, feet + inches / 12);
 }
 
 export function sqFtToAllUnits(sqft: number) {

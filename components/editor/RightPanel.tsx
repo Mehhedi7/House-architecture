@@ -16,14 +16,17 @@ function FeetInchInputs({
   label,
   valueFt,
   onChange,
+  minFeet = 0.5,
 }: {
   label: string;
   valueFt: number;
   onChange: (nextFt: number) => void;
+  minFeet?: number;
 }) {
   const totalIn = Math.round(valueFt * 12);
   const ft = Math.floor(totalIn / 12);
   const inch = totalIn % 12;
+  const minFtInput = minFeet === 0 ? 0 : 1;
 
   return (
     <div className="space-y-1">
@@ -31,20 +34,26 @@ function FeetInchInputs({
         {label}
       </label>
       <div className="grid grid-cols-2 gap-1.5">
-        <div className="flex items-center rounded-lg border border-zinc-300 px-2">
+        <div className="flex items-center rounded-lg border border-zinc-300 bg-white px-2">
           <input
             type="number"
-            min={1}
+            min={minFtInput}
             max={200}
             value={ft}
             onChange={(e) =>
-              onChange(feetInchesToFeet(Number(e.target.value) || 0, inch))
+              onChange(
+                feetInchesToFeet(
+                  Math.max(minFtInput, Number(e.target.value) || 0),
+                  inch,
+                  minFeet
+                )
+              )
             }
             className="w-full py-1.5 text-xs focus:outline-none"
           />
           <span className="text-[10px] text-zinc-400">ft</span>
         </div>
-        <div className="flex items-center rounded-lg border border-zinc-300 px-2">
+        <div className="flex items-center rounded-lg border border-zinc-300 bg-white px-2">
           <input
             type="number"
             min={0}
@@ -54,7 +63,8 @@ function FeetInchInputs({
               onChange(
                 feetInchesToFeet(
                   ft,
-                  Math.max(0, Math.min(11, Number(e.target.value) || 0))
+                  Math.max(0, Math.min(11, Number(e.target.value) || 0)),
+                  minFeet
                 )
               )
             }
@@ -305,57 +315,152 @@ export function RightPanel() {
               </div>
             )}
 
-            {selectedOpening && (
-              <div className="space-y-3">
-                <div className="space-y-1">
-                  <label className="block text-[11px] font-medium text-zinc-600">
-                    Wall
-                  </label>
-                  <select
-                    value={selectedOpening.wall}
-                    onChange={(e) =>
+            {selectedOpening && (() => {
+              const opRoom = floor?.rooms.find((r) => r.id === selectedOpening.roomId);
+              const wallLen = opRoom
+                ? selectedOpening.wall === "north" || selectedOpening.wall === "south"
+                  ? opRoom.width
+                  : opRoom.length
+                : 10;
+              const maxOffset = Math.max(0, round2(wallLen - selectedOpening.widthFt));
+
+              return (
+                <div className="space-y-3">
+                  <div className="space-y-1">
+                    <label className="block text-[11px] font-medium text-zinc-600">
+                      Room
+                    </label>
+                    <select
+                      value={selectedOpening.roomId}
+                      onChange={(e) =>
+                        updateOpening(
+                          selectedOpening.id,
+                          { roomId: e.target.value, offsetFt: 0.5 },
+                          true
+                        )
+                      }
+                      className="w-full rounded-lg border border-zinc-300 px-2.5 py-1.5 text-xs bg-white"
+                    >
+                      {floor?.rooms.map((rm) => (
+                        <option key={rm.id} value={rm.id}>
+                          {rm.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="block text-[11px] font-medium text-zinc-600">
+                      Wall
+                    </label>
+                    <select
+                      value={selectedOpening.wall}
+                      onChange={(e) =>
+                        updateOpening(
+                          selectedOpening.id,
+                          { wall: e.target.value as CardinalDirection },
+                          true
+                        )
+                      }
+                      className="w-full rounded-lg border border-zinc-300 px-2.5 py-1.5 text-xs bg-white"
+                    >
+                      <option value="north">North (Top)</option>
+                      <option value="south">South (Bottom)</option>
+                      <option value="west">West (Left)</option>
+                      <option value="east">East (Right)</option>
+                    </select>
+                  </div>
+
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-[11px] text-zinc-600">
+                      <span className="font-medium">Position along wall</span>
+                      <span className="font-mono">
+                        {formatFeetInches(Math.min(selectedOpening.offsetFt, maxOffset))}
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={Math.max(0.5, maxOffset)}
+                      step={0.5}
+                      value={Math.min(selectedOpening.offsetFt, maxOffset)}
+                      onChange={(e) =>
+                        updateOpening(selectedOpening.id, {
+                          offsetFt: Number(e.target.value),
+                        })
+                      }
+                      className="w-full accent-[#14532d]"
+                    />
+                  </div>
+
+                  <FeetInchInputs
+                    label="Offset along wall"
+                    valueFt={Math.min(selectedOpening.offsetFt, maxOffset)}
+                    minFeet={0}
+                    onChange={(offsetFt) =>
                       updateOpening(
                         selectedOpening.id,
-                        { wall: e.target.value as CardinalDirection },
+                        { offsetFt: Math.min(offsetFt, maxOffset) },
                         true
                       )
                     }
-                    className="w-full rounded-lg border border-zinc-300 px-2.5 py-1.5 text-xs bg-white"
-                  >
-                    <option value="north">North (Top)</option>
-                    <option value="south">South (Bottom)</option>
-                    <option value="west">West (Left)</option>
-                    <option value="east">East (Right)</option>
-                  </select>
+                  />
+
+                  <FeetInchInputs
+                    label="Opening Width"
+                    valueFt={selectedOpening.widthFt}
+                    onChange={(widthFt) =>
+                      updateOpening(selectedOpening.id, { widthFt }, true)
+                    }
+                  />
+
+                  {selectedOpening.type === "door" && (
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateOpening(
+                            selectedOpening.id,
+                            { swingOut: !selectedOpening.swingOut },
+                            true
+                          )
+                        }
+                        className="min-h-8 rounded-lg border border-zinc-300 bg-white hover:bg-zinc-50 text-[11px] font-medium text-zinc-800 cursor-pointer"
+                      >
+                        Flip In/Out
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateOpening(
+                            selectedOpening.id,
+                            { hingeEnd: !selectedOpening.hingeEnd },
+                            true
+                          )
+                        }
+                        className="min-h-8 rounded-lg border border-zinc-300 bg-white hover:bg-zinc-50 text-[11px] font-medium text-zinc-800 cursor-pointer"
+                      >
+                        Flip Hinge
+                      </button>
+                    </div>
+                  )}
+
+                  <p className="text-[11px] text-zinc-500">
+                    Tip: Drag the door directly along any room wall in 2D.
+                  </p>
                 </div>
-                <FeetInchInputs
-                  label="Offset along wall"
-                  valueFt={selectedOpening.offsetFt}
-                  onChange={(offsetFt) =>
-                    updateOpening(selectedOpening.id, { offsetFt }, true)
-                  }
-                />
-                <FeetInchInputs
-                  label="Opening Width"
-                  valueFt={selectedOpening.widthFt}
-                  onChange={(widthFt) =>
-                    updateOpening(selectedOpening.id, { widthFt }, true)
-                  }
-                />
-              </div>
-            )}
+              );
+            })()}
 
             {selected && (
               <div className="flex gap-2 pt-2 border-t border-zinc-200">
-                {selected.kind !== "opening" && (
-                  <button
-                    type="button"
-                    onClick={rotateSelected}
-                    className="flex-1 min-h-9 rounded-xl border border-zinc-300 hover:bg-zinc-50 text-xs font-medium text-zinc-800 cursor-pointer"
-                  >
-                    {t.rotate}
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={rotateSelected}
+                  className="flex-1 min-h-9 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 text-xs font-medium text-zinc-800 cursor-pointer"
+                >
+                  {selected.kind === "opening" ? "Next Wall" : t.rotate}
+                </button>
                 <button
                   type="button"
                   onClick={deleteSelected}

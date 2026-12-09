@@ -461,6 +461,17 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
       ];
       const next = dirs[(dirs.indexOf(st.direction) + 1) % 4];
       s.updateStair(st.id, { direction: next }, true);
+    } else if (s.selected.kind === "opening") {
+      const op = floor.openings.find((o) => o.id === s.selected?.id);
+      if (!op) return;
+      const dirs: ("north" | "east" | "south" | "west")[] = [
+        "north",
+        "east",
+        "south",
+        "west",
+      ];
+      const next = dirs[(dirs.indexOf(op.wall) + 1) % 4];
+      s.updateOpening(op.id, { wall: next }, true);
     }
   },
 

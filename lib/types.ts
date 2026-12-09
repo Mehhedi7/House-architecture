@@ -77,6 +77,8 @@ export interface WallOpening {
   widthFt: number;
   heightFt: number;
   sillFt: number; // 0 for door, ~3 for window
+  swingOut?: boolean;
+  hingeEnd?: boolean;
 }
 
 export interface FloorData {

@@ -244,7 +244,7 @@ function Room3D({
         let ox = cx;
         let oz = cz;
         let bw = w;
-        let bd = wallFt + 0.06;
+        let bd = wallFt + 0.14;
 
         if (op.wall === "north") {
           ox = room.x + Math.min(op.offsetFt, Math.max(0, room.width - w)) + w / 2 - offsetX;
@@ -255,12 +255,12 @@ function Room3D({
         } else if (op.wall === "west") {
           ox = room.x - offsetX;
           oz = room.y + Math.min(op.offsetFt, Math.max(0, room.length - w)) + w / 2 - offsetZ;
-          bw = wallFt + 0.06;
+          bw = wallFt + 0.14;
           bd = w;
         } else {
           ox = room.x + room.width - offsetX;
           oz = room.y + Math.min(op.offsetFt, Math.max(0, room.length - w)) + w / 2 - offsetZ;
-          bw = wallFt + 0.06;
+          bw = wallFt + 0.14;
           bd = w;
         }
 

@@ -11,7 +11,7 @@ import { formatFeetInches } from "@/lib/units";
 import { ROOM_STYLES, UI_TEXT } from "@/lib/constants";
 import { Svg2DPatterns } from "./Svg2DPatterns";
 import { Svg2DFurniture } from "./Svg2DFurniture";
-import { FurnitureItem, Room } from "@/lib/types";
+import { CardinalDirection, FurnitureItem, Room } from "@/lib/types";
 
 type DragState =
   | {
@@ -55,7 +55,87 @@ type DragState =
       origW: number;
       origL: number;
     }
+  | {
+      mode: "move-opening";
+      id: string;
+      widthFt: number;
+    }
   | null;
+
+function findNearestRoomWall(
+  px: number,
+  py: number,
+  rooms: Room[],
+  openingWidthFt: number,
+  snapFt: number
+): { roomId: string; wall: CardinalDirection; offsetFt: number } | null {
+  let best: {
+    dist: number;
+    roomId: string;
+    wall: CardinalDirection;
+    offsetFt: number;
+  } | null = null;
+
+  for (const r of rooms) {
+    const walls: { wall: CardinalDirection; dist: number; rawOffset: number; maxLen: number }[] = [
+      {
+        wall: "north",
+        dist: Math.hypot(
+          px - Math.max(r.x, Math.min(r.x + r.width, px)),
+          py - r.y
+        ),
+        rawOffset: px - r.x - openingWidthFt / 2,
+        maxLen: r.width,
+      },
+      {
+        wall: "south",
+        dist: Math.hypot(
+          px - Math.max(r.x, Math.min(r.x + r.width, px)),
+          py - (r.y + r.length)
+        ),
+        rawOffset: px - r.x - openingWidthFt / 2,
+        maxLen: r.width,
+      },
+      {
+        wall: "west",
+        dist: Math.hypot(
+          px - r.x,
+          py - Math.max(r.y, Math.min(r.y + r.length, py))
+        ),
+        rawOffset: py - r.y - openingWidthFt / 2,
+        maxLen: r.length,
+      },
+      {
+        wall: "east",
+        dist: Math.hypot(
+          px - (r.x + r.width),
+          py - Math.max(r.y, Math.min(r.y + r.length, py))
+        ),
+        rawOffset: py - r.y - openingWidthFt / 2,
+        maxLen: r.length,
+      },
+    ];
+
+    for (const cand of walls) {
+      if (!best || cand.dist < best.dist) {
+        const maxOffset = Math.max(0, cand.maxLen - openingWidthFt);
+        const snapped = Math.max(
+          0,
+          Math.min(maxOffset, snapValue(cand.rawOffset, snapFt))
+        );
+        best = {
+          dist: cand.dist,
+          roomId: r.id,
+          wall: cand.wall,
+          offsetFt: Math.round(snapped * 100) / 100,
+        };
+      }
+    }
+  }
+
+  if (!best) return null;
+  return { roomId: best.roomId, wall: best.wall, offsetFt: best.offsetFt };
+}
 
 interface LabelBox {
   x: number;
@@ -134,6 +214,7 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
     updateRoom,
     updateStair,
     updateFurniture,
+    updateOpening,
     pushSnapshot,
   } = usePlannerStore();
 
@@ -184,6 +265,21 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
   function handlePointerMove(e: React.PointerEvent<SVGSVGElement>) {
     if (!drag || readOnly) return;
     const pt = clientToFeet(e.clientX, e.clientY);
+
+    if (drag.mode === "move-opening") {
+      const snapped = findNearestRoomWall(
+        pt.x,
+        pt.y,
+        floor.rooms,
+        drag.widthFt,
+        gridSnapFt
+      );
+      if (snapped) {
+        updateOpening(drag.id, snapped);
+      }
+      return;
+    }
+
     const dx = pt.x - drag.startXFt;
     const dy = pt.y - drag.startYFt;
 
@@ -735,8 +831,11 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
           let x2 = room.x;
           let y2 = room.y;
           let arcPath = "";
+          let leafX1 = x1;
+          let leafY1 = y1;
           let leafX2 = x1;
           let leafY2 = y1;
+          const out = Boolean(op.swingOut);
 
           if (op.wall === "north") {
             const w = Math.min(op.widthFt, room.width);
@@ -744,47 +843,92 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
             y1 = room.y;
             x2 = x1 + w;
             y2 = room.y;
-            leafX2 = x1;
-            leafY2 = y1 + w;
-            arcPath = `M ${x2} ${y2} A ${w} ${w} 0 0 1 ${leafX2} ${leafY2}`;
+            leafX1 = op.hingeEnd ? x2 : x1;
+            leafY1 = y1;
+            leafX2 = leafX1;
+            leafY2 = out ? y1 - w : y1 + w;
+            const sweep = out
+              ? op.hingeEnd ? 1 : 0
+              : op.hingeEnd ? 0 : 1;
+            const arcStartX = op.hingeEnd ? x1 : x2;
+            arcPath = `M ${arcStartX} ${y2} A ${w} ${w} 0 0 ${sweep} ${leafX2} ${leafY2}`;
           } else if (op.wall === "south") {
             const w = Math.min(op.widthFt, room.width);
             x1 = room.x + Math.min(op.offsetFt, Math.max(0, room.width - w));
             y1 = room.y + room.length;
             x2 = x1 + w;
             y2 = y1;
-            leafX2 = x1;
-            leafY2 = y1 - w;
-            arcPath = `M ${x2} ${y2} A ${w} ${w} 0 0 0 ${leafX2} ${leafY2}`;
+            leafX1 = op.hingeEnd ? x2 : x1;
+            leafY1 = y1;
+            leafX2 = leafX1;
+            leafY2 = out ? y1 + w : y1 - w;
+            const sweep = out
+              ? op.hingeEnd ? 0 : 1
+              : op.hingeEnd ? 1 : 0;
+            const arcStartX = op.hingeEnd ? x1 : x2;
+            arcPath = `M ${arcStartX} ${y2} A ${w} ${w} 0 0 ${sweep} ${leafX2} ${leafY2}`;
           } else if (op.wall === "west") {
             const w = Math.min(op.widthFt, room.length);
             x1 = room.x;
             y1 = room.y + Math.min(op.offsetFt, Math.max(0, room.length - w));
             x2 = room.x;
             y2 = y1 + w;
-            leafX2 = x1 + w;
-            leafY2 = y1;
-            arcPath = `M ${x2} ${y2} A ${w} ${w} 0 0 0 ${leafX2} ${leafY2}`;
+            leafX1 = x1;
+            leafY1 = op.hingeEnd ? y2 : y1;
+            leafX2 = out ? x1 - w : x1 + w;
+            leafY2 = leafY1;
+            const sweep = out
+              ? op.hingeEnd ? 0 : 1
+              : op.hingeEnd ? 1 : 0;
+            const arcStartY = op.hingeEnd ? y1 : y2;
+            arcPath = `M ${x2} ${arcStartY} A ${w} ${w} 0 0 ${sweep} ${leafX2} ${leafY2}`;
           } else {
             const w = Math.min(op.widthFt, room.length);
             x1 = room.x + room.width;
             y1 = room.y + Math.min(op.offsetFt, Math.max(0, room.length - w));
             x2 = x1;
             y2 = y1 + w;
-            leafX2 = x1 - w;
-            leafY2 = y1;
-            arcPath = `M ${x2} ${y2} A ${w} ${w} 0 0 1 ${leafX2} ${leafY2}`;
+            leafX1 = x1;
+            leafY1 = op.hingeEnd ? y2 : y1;
+            leafX2 = out ? x1 + w : x1 - w;
+            leafY2 = leafY1;
+            const sweep = out
+              ? op.hingeEnd ? 1 : 0
+              : op.hingeEnd ? 0 : 1;
+            const arcStartY = op.hingeEnd ? y1 : y2;
+            arcPath = `M ${x2} ${arcStartY} A ${w} ${w} 0 0 ${sweep} ${leafX2} ${leafY2}`;
           }
+
+          const midX = (x1 + x2) / 2;
+          const midY = (y1 + y2) / 2;
 
           return (
             <g
               key={op.id}
-              className="cursor-pointer"
+              className={readOnly ? "" : "cursor-grab active:cursor-grabbing"}
               onPointerDown={(e) => {
                 e.stopPropagation();
                 setSelected({ kind: "opening", id: op.id });
+                if (readOnly) return;
+                pushSnapshot();
+                (e.target as Element).setPointerCapture?.(e.pointerId);
+                setDrag({
+                  mode: "move-opening",
+                  id: op.id,
+                  widthFt: op.widthFt,
+                });
               }}
             >
+              {/* Generous invisible hit target for easy dragging on desktop & touch */}
+              <line
+                x1={x1}
+                y1={y1}
+                x2={x2}
+                y2={y2}
+                stroke="transparent"
+                strokeWidth={1.8}
+              />
+
               {/* Wall gap */}
               <line
                 x1={x1}
@@ -792,7 +936,7 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
                 x2={x2}
                 y2={y2}
                 stroke="#ffffff"
-                strokeWidth={wallFt + 0.12}
+                strokeWidth={wallFt + 0.14}
               />
 
               {op.type === "door" ? (
@@ -805,24 +949,23 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
                     strokeDasharray="0.2 0.14"
                   />
                   <line
-                    x1={x1}
-                    y1={y1}
+                    x1={leafX1}
+                    y1={leafY1}
                     x2={leafX2}
                     y2={leafY2}
                     stroke={isSelected ? "#14532d" : "#78350f"}
-                    strokeWidth={0.14}
+                    strokeWidth={0.16}
                   />
                 </>
               ) : (
                 <>
-                  {/* Window double line + light blue glass fill */}
                   <line
                     x1={x1}
                     y1={y1}
                     x2={x2}
                     y2={y2}
                     stroke={colored ? "#bae6fd" : "#e4e4e7"}
-                    strokeWidth={wallFt * 0.85}
+                    strokeWidth={wallFt * 0.9}
                   />
                   <line
                     x1={x1}
@@ -830,8 +973,41 @@ export function PlanCanvas2D({ readOnly = false }: { readOnly?: boolean }) {
                     x2={x2}
                     y2={y2}
                     stroke={isSelected ? "#14532d" : "#0284c7"}
-                    strokeWidth={0.08}
+                    strokeWidth={0.09}
                   />
+                </>
+              )}
+
+              {isSelected && (
+                <>
+                  <circle
+                    cx={midX}
+                    cy={midY}
+                    r={0.42}
+                    fill="#14532d"
+                    stroke="#ffffff"
+                    strokeWidth={0.1}
+                  />
+                  <g pointerEvents="none">
+                    <rect
+                      x={midX - 1.9}
+                      y={midY - 1.5}
+                      width={3.8}
+                      height={0.95}
+                      rx={0.2}
+                      fill="#18181b"
+                    />
+                    <text
+                      x={midX}
+                      y={midY - 0.85}
+                      textAnchor="middle"
+                      fontSize={0.52}
+                      fill="#ffffff"
+                      fontFamily="monospace"
+                    >
+                      {formatFeetInches(op.offsetFt)}
+                    </text>
+                  </g>
                 </>
               )}
             </g>
