@@ -227,14 +227,14 @@ export function NewDesignModal({
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <label className="block text-sm font-medium text-zinc-800">
-                Floors (1–6)
+                Floors (1–12)
               </label>
               <select
                 value={floors}
                 onChange={(e) => setFloors(Number(e.target.value))}
                 className="w-full min-h-11 rounded-xl border border-zinc-300 bg-white px-3 text-sm"
               >
-                {[1, 2, 3, 4, 5, 6].map((n) => (
+                {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => (
                   <option key={n} value={n}>
                     {n} {n === 1 ? "Floor (Ground)" : `Floors (G+${n - 1})`}
                   </option>

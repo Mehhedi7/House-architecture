@@ -58,6 +58,8 @@ interface PlannerState {
   updateDesignMeta: (partial: Partial<DesignRecord>) => void;
 
   // Floor mutations (push to undo stack)
+  addFloor: (copyFromIndex?: number) => void;
+  removeFloor: (floorIndex: number) => void;
   updateFloorSize: (
     floorIndex: number,
     patch: {
@@ -105,7 +107,8 @@ function uid(prefix: string): string {
 
 function ensureFloors(record: DesignRecord): DesignData {
   const existing = record.data?.floors || [];
-  const floors: FloorData[] = Array.from({ length: record.floors }, (_, i) => {
+  const totalFloors = Math.max(record.floors || 1, existing.length);
+  const floors: FloorData[] = Array.from({ length: totalFloors }, (_, i) => {
     const found = existing.find((f) => f.floorIndex === i);
     if (found) {
       return {
@@ -218,6 +221,103 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
       past: [...s.past.slice(-39), structuredClone(s.data)],
       future: [],
     })),
+
+  addFloor: (copyFromIndex) => {
+    const s = get();
+    if (!s.design || s.data.floors.length >= 15) return;
+    const newIndex = s.data.floors.length;
+    const sourceFloor =
+      copyFromIndex !== undefined
+        ? s.data.floors.find((f) => f.floorIndex === copyFromIndex)
+        : undefined;
+
+    let newFloor: FloorData;
+    if (sourceFloor) {
+      const roomIdMap = new Map<string, string>();
+      const rooms = sourceFloor.rooms.map((r) => {
+        const nextId = uid("rm");
+        roomIdMap.set(r.id, nextId);
+        return { ...r, id: nextId };
+      });
+      const furniture = sourceFloor.furniture.map((fn) => ({
+        ...fn,
+        id: uid("fn"),
+      }));
+      const stairs = sourceFloor.stairs.map((st) => ({
+        ...st,
+        id: uid("st"),
+        connectFromFloor: newIndex,
+        connectToFloor: newIndex + 1,
+      }));
+      const openings = sourceFloor.openings
+        .filter((op) => roomIdMap.has(op.roomId))
+        .map((op) => ({
+          ...op,
+          id: uid("op"),
+          roomId: roomIdMap.get(op.roomId)!,
+        }));
+
+      newFloor = {
+        floorIndex: newIndex,
+        name: getFloorLabel(newIndex, "en"),
+        floorWidth: sourceFloor.floorWidth,
+        floorLength: sourceFloor.floorLength,
+        offsetX: sourceFloor.offsetX,
+        offsetY: sourceFloor.offsetY,
+        rooms,
+        stairs,
+        furniture,
+        openings,
+      };
+    } else {
+      const prevFloor = s.data.floors[s.data.floors.length - 1];
+      newFloor = {
+        floorIndex: newIndex,
+        name: getFloorLabel(newIndex, "en"),
+        floorWidth: prevFloor?.floorWidth,
+        floorLength: prevFloor?.floorLength,
+        offsetX: prevFloor?.offsetX,
+        offsetY: prevFloor?.offsetY,
+        rooms: [],
+        stairs: [],
+        furniture: [],
+        openings: [],
+      };
+    }
+
+    const nextFloors = [...s.data.floors, newFloor];
+    set({
+      past: [...s.past.slice(-39), structuredClone(s.data)],
+      future: [],
+      design: { ...s.design, floors: nextFloors.length },
+      data: { ...s.data, floors: nextFloors },
+      activeFloorIndex: newIndex,
+      selected: null,
+      saveStatus: "unsaved",
+    });
+  },
+
+  removeFloor: (floorIndex) => {
+    const s = get();
+    if (!s.design || s.data.floors.length <= 1) return;
+    const filtered = s.data.floors
+      .filter((f) => f.floorIndex !== floorIndex)
+      .map((f, idx) => ({
+        ...f,
+        floorIndex: idx,
+        name: getFloorLabel(idx, "en"),
+      }));
+
+    set({
+      past: [...s.past.slice(-39), structuredClone(s.data)],
+      future: [],
+      design: { ...s.design, floors: filtered.length },
+      data: { ...s.data, floors: filtered },
+      activeFloorIndex: Math.min(s.activeFloorIndex, filtered.length - 1),
+      selected: null,
+      saveStatus: "unsaved",
+    });
+  },
 
   updateFloorSize: (floorIndex, patch) => {
     const s = get();
@@ -646,7 +746,9 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
       return {
         past: s.past.slice(0, -1),
         future: [structuredClone(s.data), ...s.future],
+        design: s.design ? { ...s.design, floors: previous.floors.length } : null,
         data: previous,
+        activeFloorIndex: Math.min(s.activeFloorIndex, previous.floors.length - 1),
         selected: null,
         saveStatus: "unsaved",
       };
@@ -659,7 +761,9 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
       return {
         past: [...s.past, structuredClone(s.data)],
         future: s.future.slice(1),
+        design: s.design ? { ...s.design, floors: next.floors.length } : null,
         data: next,
+        activeFloorIndex: Math.min(s.activeFloorIndex, next.floors.length - 1),
         selected: null,
         saveStatus: "unsaved",
       };

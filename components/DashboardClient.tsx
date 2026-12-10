@@ -131,7 +131,7 @@ export function DashboardClient({
               plot_length: payload.plot_length,
               plot_width: payload.plot_width,
               unit: payload.unit,
-              floors: payload.floors,
+              floors: Math.min(6, Math.max(1, payload.floors)),
               floor_height: payload.floor_height,
               wall_thickness: payload.wall_thickness,
               future_foundation: payload.future_foundation,
@@ -190,7 +190,7 @@ export function DashboardClient({
             plot_length: design.plot_length,
             plot_width: design.plot_width,
             unit: design.unit,
-            floors: design.floors,
+            floors: Math.min(6, Math.max(1, design.floors)),
             floor_height: design.floor_height,
             wall_thickness: design.wall_thickness,
             future_foundation: design.future_foundation,
@@ -363,7 +363,7 @@ export function DashboardClient({
 
                     <div className="text-xs text-zinc-500 flex flex-wrap gap-x-3 gap-y-0.5">
                       <span>
-                        {t.floors}: {design.floors}
+                        {t.floors}: {design.data?.floors?.length || design.floors}
                       </span>
                       <span>
                         {t.plot}: {design.plot_width}&apos; × {design.plot_length}

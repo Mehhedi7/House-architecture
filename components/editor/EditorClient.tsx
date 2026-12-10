@@ -63,6 +63,8 @@ export function EditorClient({
     setLang,
     setSaveStatus,
     updateDesignMeta,
+    addFloor,
+    removeFloor,
     updateFloorSize,
     undo,
     redo,
@@ -75,6 +77,7 @@ export function EditorClient({
   );
   const [showShareModal, setShowShareModal] = useState(false);
   const [showFloorSizeModal, setShowFloorSizeModal] = useState(false);
+  const [showAddFloorModal, setShowAddFloorModal] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
 
   useEffect(() => {
@@ -90,7 +93,10 @@ export function EditorClient({
       await withSupabaseRetry(async () => {
         const { error } = await supabase
           .from("gp_designs")
-          .update({ data })
+          .update({
+            data,
+            floors: Math.min(6, Math.max(1, data.floors.length)),
+          })
           .eq("id", design.id);
         if (error) throw error;
       });
@@ -309,6 +315,16 @@ export function EditorClient({
               {getFloorLabel(f.floorIndex, lang)}
             </button>
           ))}
+          {!readOnly && (
+            <button
+              type="button"
+              onClick={() => setShowAddFloorModal(true)}
+              className="px-2.5 py-1 rounded-lg border border-[#14532d] bg-[#14532d]/5 hover:bg-[#14532d]/15 text-xs font-medium text-[#14532d] cursor-pointer whitespace-nowrap"
+              title="Add or manage floors"
+            >
+              + {lang === "bn" ? "তলা" : "Floor"}
+            </button>
+          )}
           {!readOnly && (() => {
             const activeFloor = data.floors[activeFloorIndex];
             const fw = activeFloor?.floorWidth ?? Number(design.plot_width);
@@ -502,6 +518,78 @@ export function EditorClient({
                 <LeftPanel onItemAdded={() => setMobileSheet("none")} />
               ) : (
                 <RightPanel />
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Add / Manage Floors Modal */}
+      {showAddFloorModal && (
+        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+          <div className="w-full max-w-sm rounded-2xl bg-white border border-zinc-200 p-5 space-y-3 shadow-xl">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-semibold text-zinc-900">
+                  {lang === "bn" ? "তলা যোগ করুন" : "Add More Floors"}
+                </h3>
+                <p className="text-xs text-zinc-500">
+                  Current: {data.floors.length}{" "}
+                  {data.floors.length === 1 ? "floor" : "floors"} (max 15)
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAddFloorModal(false)}
+                className="w-8 h-8 rounded-lg border border-zinc-200 text-xs cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              <button
+                type="button"
+                disabled={data.floors.length >= 15}
+                onClick={() => {
+                  addFloor();
+                  setShowAddFloorModal(false);
+                }}
+                className="w-full min-h-11 rounded-xl bg-[#14532d] hover:bg-[#166534] disabled:opacity-50 text-white text-sm font-medium px-4 cursor-pointer text-left flex items-center justify-between"
+              >
+                <span>
+                  + Add Blank {getFloorLabel(data.floors.length, lang)}
+                </span>
+                <span className="text-xs opacity-80">Empty</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={data.floors.length >= 15}
+                onClick={() => {
+                  addFloor(activeFloorIndex);
+                  setShowAddFloorModal(false);
+                }}
+                className="w-full min-h-11 rounded-xl border border-[#14532d] bg-[#14532d]/5 hover:bg-[#14532d]/10 disabled:opacity-50 text-[#14532d] text-sm font-medium px-4 cursor-pointer text-left flex items-center justify-between"
+              >
+                <span>
+                  + Copy {getFloorLabel(activeFloorIndex, lang)} Layout
+                </span>
+                <span className="text-xs">Duplicate</span>
+              </button>
+
+              {data.floors.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    removeFloor(data.floors.length - 1);
+                    setShowAddFloorModal(false);
+                  }}
+                  className="w-full min-h-10 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-medium px-4 cursor-pointer"
+                >
+                  Remove Top Floor (
+                  {getFloorLabel(data.floors.length - 1, lang)})
+                </button>
               )}
             </div>
           </div>

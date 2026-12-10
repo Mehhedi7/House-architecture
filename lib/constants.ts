@@ -77,7 +77,19 @@ export const FURNITURE_LIBRARY: FurnitureTemplate[] = [
 
 export function getFloorLabel(index: number, lang: Language): string {
   if (lang === "bn") {
-    const bnNames = ["নিচতলা", "১ম তলা", "২য় তলা", "৩য় তলা", "৪র্থ তলা", "৫ম তলা"];
+    const bnNames = [
+      "নিচতলা",
+      "১ম তলা",
+      "২য় তলা",
+      "৩য় তলা",
+      "৪র্থ তলা",
+      "৫ম তলা",
+      "৬ষ্ঠ তলা",
+      "৭ম তলা",
+      "৮ম তলা",
+      "৯ম তলা",
+      "১০ম তলা",
+    ];
     return bnNames[index] || `${index} তলা`;
   }
   if (index === 0) return "Ground";
