@@ -84,6 +84,7 @@ export function RightPanel() {
     activeFloorIndex,
     selected,
     lang,
+    removeFloor,
     updateFloorSize,
     populateRoomPreset,
     updateRoom,
@@ -230,6 +231,17 @@ export function RightPanel() {
                         />
                       </div>
                     </div>
+                    {activeFloorIndex > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => removeFloor(activeFloorIndex)}
+                        className="w-full min-h-8 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-[11px] font-medium text-red-700 cursor-pointer"
+                      >
+                        {lang === "bn"
+                          ? `${getFloorLabel(activeFloorIndex, lang)} মুছুন`
+                          : `Remove ${getFloorLabel(activeFloorIndex, lang)}`}
+                      </button>
+                    )}
                   </div>
                 )}
               </div>

@@ -299,13 +299,18 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
 
   removeFloor: (floorIndex) => {
     const s = get();
-    if (!s.design || s.data.floors.length <= 1) return;
+    if (!s.design || floorIndex <= 0 || s.data.floors.length <= 1) return;
     const filtered = s.data.floors
       .filter((f) => f.floorIndex !== floorIndex)
       .map((f, idx) => ({
         ...f,
         floorIndex: idx,
         name: getFloorLabel(idx, "en"),
+        stairs: f.stairs.map((st) => ({
+          ...st,
+          connectFromFloor: idx,
+          connectToFloor: idx + 1,
+        })),
       }));
 
     set({

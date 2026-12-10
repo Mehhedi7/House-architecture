@@ -301,20 +301,41 @@ export function EditorClient({
       {/* Floor Tabs & Mode Controls */}
       <div className="h-11 border-b border-zinc-200 px-3 flex items-center justify-between gap-3 bg-[#f8f8f6] overflow-x-auto shrink-0">
         <div className="flex items-center gap-1 shrink-0">
-          {data.floors.map((f) => (
-            <button
-              key={f.floorIndex}
-              type="button"
-              onClick={() => setActiveFloor(f.floorIndex)}
-              className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                activeFloorIndex === f.floorIndex
-                  ? "bg-[#14532d] text-white"
-                  : "bg-white border border-zinc-200 text-zinc-700 hover:bg-zinc-100"
-              }`}
-            >
-              {getFloorLabel(f.floorIndex, lang)}
-            </button>
-          ))}
+          {data.floors.map((f) => {
+            const isActive = activeFloorIndex === f.floorIndex;
+            const canRemove = !readOnly && f.floorIndex > 0 && isActive;
+            return (
+              <div
+                key={f.floorIndex}
+                className={`inline-flex items-center rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
+                  isActive
+                    ? "bg-[#14532d] text-white"
+                    : "bg-white border border-zinc-200 text-zinc-700 hover:bg-zinc-100"
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => setActiveFloor(f.floorIndex)}
+                  className={`py-1 cursor-pointer ${
+                    canRemove ? "pl-3 pr-1.5" : "px-3"
+                  }`}
+                >
+                  {getFloorLabel(f.floorIndex, lang)}
+                </button>
+                {canRemove && (
+                  <button
+                    type="button"
+                    onClick={() => removeFloor(f.floorIndex)}
+                    title={`Remove ${getFloorLabel(f.floorIndex, lang)}`}
+                    aria-label={`Remove ${getFloorLabel(f.floorIndex, lang)}`}
+                    className="pr-2 pl-1 py-1 text-white/80 hover:text-white cursor-pointer"
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
+            );
+          })}
           {!readOnly && (
             <button
               type="button"
@@ -579,17 +600,38 @@ export function EditorClient({
               </button>
 
               {data.floors.length > 1 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    removeFloor(data.floors.length - 1);
-                    setShowAddFloorModal(false);
-                  }}
-                  className="w-full min-h-10 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-medium px-4 cursor-pointer"
-                >
-                  Remove Top Floor (
-                  {getFloorLabel(data.floors.length - 1, lang)})
-                </button>
+                <div className="pt-2 border-t border-zinc-200 space-y-1.5">
+                  <div className="text-[11px] font-medium text-zinc-600">
+                    {lang === "bn"
+                      ? "তলা পরিচালনা (১ম তলা বাদে মুছতে পারবেন)"
+                      : "Manage Floors (1st/Ground floor cannot be removed)"}
+                  </div>
+                  <div className="max-h-48 overflow-y-auto space-y-1">
+                    {data.floors.map((f) => (
+                      <div
+                        key={f.floorIndex}
+                        className="flex items-center justify-between rounded-xl border border-zinc-200 bg-zinc-50/70 px-3 py-2 text-xs"
+                      >
+                        <span className="font-medium text-zinc-800">
+                          {getFloorLabel(f.floorIndex, lang)}
+                        </span>
+                        {f.floorIndex === 0 ? (
+                          <span className="text-[11px] text-zinc-400">
+                            {lang === "bn" ? "মূল তলা" : "Base (Kept)"}
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => removeFloor(f.floorIndex)}
+                            className="rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 px-2.5 py-1 text-[11px] font-medium cursor-pointer"
+                          >
+                            {lang === "bn" ? "মুছুন" : "Remove"}
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
               )}
             </div>
           </div>
